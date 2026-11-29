@@ -53,6 +53,7 @@ export interface ToolExample {
  */
 export type WidgetKey =
   | "text-transform"
+  | "base64-studio"
   | "finglish-converter"
   | "romaji-converter"
   | "short-url"
