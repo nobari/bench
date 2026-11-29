@@ -23,6 +23,16 @@ No Bench account required. Sharing and network features use online services; see
 
 Bench is the kind of small tools you reach for a dozen times a day — encode something, inspect some JSON, turn a few images into a GIF, convert a date into the Hijri calendar — all in one cohesive, keyboard-driven workbench. Most processing happens locally with a registry-driven architecture, so adding a tool is a one-file change.
 
+## Try a tool
+
+| Open the tool | Try this |
+| --- | --- |
+| [Base64 decoder](https://bench.bozmoz.com/text/base64) | In Decode mode, `SGVsbG8=` becomes `Hello`. |
+| [Markdown editor](https://bench.bozmoz.com/web/markdown) | Enter `# Release notes` to preview a heading, then export the page as HTML. |
+| [Archive Creator](https://bench.bozmoz.com/files/zip) | Drop two text files and download them together as a ZIP. |
+| [Finglish to Farsi](https://bench.bozmoz.com/text/finglish) | Type `salam` to get `سلام`. |
+| [Telegram sticker viewer](https://bench.bozmoz.com/media/tgs) | Open a `.tgs` sticker to preview its animation in your browser. |
+
 ## Highlights
 
 - 🔒 **Private by default** — most tools execute in the browser (Web Workers / WASM where needed). Shortened share links store full destination URLs on the server; wallet network features contact external providers. Analytics and performance services receive usage data.
@@ -129,7 +139,7 @@ Copy `.env.example` to `.env.local`. All are optional — the app runs fully wit
 | Variable | Purpose |
 | --- | --- |
 | `NEXT_PUBLIC_SITE_URL` | Overrides the canonical URL for metadata/sitemap/OG. Defaults to `https://bench.bozmoz.com` in every environment. Preview builds are noindex. |
-| `NEXT_PUBLIC_GA_ID` | Google Analytics 4 measurement ID. Unset = no analytics. Page views are sent without query strings; DNT/GPC browsers are excluded. |
+| `NEXT_PUBLIC_GA_ID` | Google Analytics 4 measurement ID. Unset = no analytics. Page views omit query strings. Base64, Markdown and Archive Creator also report completed actions. DNT/GPC browsers are excluded. |
 | `GITHUB_REPO` | `owner/repo` that receives "Suggest a tool" issues. |
 | `GITHUB_TOKEN` | Fine-grained PAT with **Issues: write**. Without it, the suggest form falls back to opening a prefilled GitHub issue. |
 

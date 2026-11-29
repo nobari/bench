@@ -1,5 +1,7 @@
 "use client";
 
+import { trackToolComplete } from "@/lib/tool-analytics";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryState, parseAsStringLiteral } from "nuqs";
 import { Archive } from "libarchive.js";
@@ -538,6 +540,7 @@ export function ArchiveCreateWidget() {
       );
       urlsRef.current.push(url);
       setResult({ name: outName, size: bytes.length, url });
+      trackToolComplete("zip", "create_archive");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not create the archive.");
     } finally {

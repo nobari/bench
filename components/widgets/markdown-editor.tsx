@@ -1,5 +1,7 @@
 "use client";
 
+import { trackToolComplete } from "@/lib/tool-analytics";
+
 import { noteDraftSaved } from "@/lib/draft-catalog";
 
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -567,13 +569,14 @@ export function MarkdownEditorWidget() {
 
   const title = documentTitle(text);
   const fileBase = title.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").toLowerCase() || "document";
-  const download = (name: string, content: string, type: string) => {
+  const download = (name: string, content: string, type: string, action?: "export_markdown" | "export_html") => {
     const url = URL.createObjectURL(new Blob([content], { type }));
     urlsRef.current.push(url);
     const a = document.createElement("a");
     a.href = url;
     a.download = name;
     a.click();
+    if (action && text.trim()) trackToolComplete("markdown", action);
   };
   const print = () => {
     const w = window.open("", "_blank");
@@ -767,12 +770,12 @@ return (
         )}
 
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
-          <CopyButton value={text} label="Copy Markdown" />
-          <CopyButton value={exportableHtml(rendered.html)} label="Copy HTML" />
-          <button onClick={() => download(`${fileBase}.md`, text, "text/markdown")} className={GHOST} title="Download as .md">
+          <CopyButton value={text} label="Copy Markdown" onCopied={() => { if (text.trim()) trackToolComplete("markdown", "copy_markdown"); }} />
+          <CopyButton value={exportableHtml(rendered.html)} label="Copy HTML" onCopied={() => { if (text.trim()) trackToolComplete("markdown", "copy_html"); }} />
+          <button onClick={() => download(`${fileBase}.md`, text, "text/markdown", "export_markdown")} className={GHOST} title="Download as .md">
             <Download size={13} /> .md
           </button>
-          <button onClick={() => download(`${fileBase}.html`, toStandaloneHtml(title, exportHtml()), "text/html")} className={GHOST} title="Download as a standalone .html">
+          <button onClick={() => download(`${fileBase}.html`, toStandaloneHtml(title, exportHtml()), "text/html", "export_html")} className={GHOST} title="Download as a standalone .html">
             <Download size={13} /> .html
           </button>
           <button onClick={print} className={GHOST} title="Print, or save as PDF from the print dialog">
