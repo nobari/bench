@@ -30,6 +30,7 @@ const NEWLINES = ["lf", "crlf"] as const;
 const ENC_INPUTS = ["text", "hex"] as const;
 const DEC_OUTPUTS = ["text", "hex"] as const;
 const JSON_FORMATS = ["off", "pretty", "compact"] as const;
+const MINIFY_MODES = ["off", "json", "linebreaks", "whitespace"] as const;
 
 const WRAP_PRESETS = [
   { v: 0, label: "None" },
@@ -49,6 +50,7 @@ export function Base64StudioWidget() {
 
   // encode options
   const [encIn, setEncIn] = useQueryState("im", parseAsStringLiteral(ENC_INPUTS).withDefault("text").withOptions({ history: "replace" }));
+  const [minify, setMinify] = useQueryState("min", parseAsStringLiteral(MINIFY_MODES).withDefault("off").withOptions({ history: "replace" }));
   const [alphabet, setAlphabet] = useQueryState("al", parseAsStringLiteral(ALPHABETS).withDefault("standard").withOptions({ history: "replace" }));
   const [padding, setPadding] = useQueryState("pad", parseAsBoolean.withDefault(true).withOptions({ history: "replace" }));
   const [wrap, setWrap] = useQueryState("w", parseAsInteger.withDefault(0).withOptions({ history: "replace" }));
@@ -82,8 +84,8 @@ export function Base64StudioWidget() {
   const handoff = useToolHandoff("text", (text) => { void setInput(text); });
 
   const encodeOpts: EncodeOptions = useMemo(
-    () => ({ input: encIn, alphabet, padding, wrap, newline, dataUri, mime }),
-    [encIn, alphabet, padding, wrap, newline, dataUri, mime],
+    () => ({ input: encIn, minify, alphabet, padding, wrap, newline, dataUri, mime }),
+    [encIn, minify, alphabet, padding, wrap, newline, dataUri, mime],
   );
   const decodeOpts: DecodeOptions = useMemo(
     () => ({ lenient, output: decOut, urlDecode, jsonFormat, jsonSortKeys: jsonSort }),
@@ -98,6 +100,7 @@ export function Base64StudioWidget() {
   const error = result.ok ? null : result.error;
   const note = result.ok ? result.note : null;
   const diff = result.ok && input ? sizeDiff(result.inBytes, result.outBytes) : null;
+  const chars = result.ok && input ? { in: result.inChars, out: result.outChars } : null;
 
   useEffect(() => {
     const sync = () => {
@@ -149,6 +152,21 @@ export function Base64StudioWidget() {
             <Field label="Input is">
               <Segmented value={encIn} onChange={(v) => setEncIn(v)} options={[{ v: "text", label: "Text" }, { v: "hex", label: "Hex" }]} />
             </Field>
+            {encIn === "text" && (
+              <Field label="Minify input">
+                <select
+                  value={minify}
+                  onChange={(e) => setMinify(e.target.value as (typeof MINIFY_MODES)[number])}
+                  className="input h-8 font-mono text-xs"
+                  title="Strip formatting before encoding to shorten the result"
+                >
+                  <option value="off">Off</option>
+                  <option value="json">JSON (compact)</option>
+                  <option value="linebreaks">Strip line breaks</option>
+                  <option value="whitespace">Remove all whitespace</option>
+                </select>
+              </Field>
+            )}
             <Field label="Alphabet">
               <Segmented
                 value={alphabet}
@@ -239,7 +257,7 @@ export function Base64StudioWidget() {
       </div>
 
       {/* size diff */}
-      {diff && <SizeBar op={op} diff={diff} />}
+      {diff && chars && <SizeBar op={op} diff={diff} chars={chars} />}
       {note && (
         <p className="flex items-center gap-1.5 px-1 font-mono text-xs text-warn">
           <Info size={13} className="shrink-0" /> {note}
@@ -310,7 +328,15 @@ export function Base64StudioWidget() {
 
 /* ----------------------------------------------------------------- size bar */
 
-function SizeBar({ op, diff }: { op: string; diff: ReturnType<typeof sizeDiff> }) {
+function SizeBar({
+  op,
+  diff,
+  chars,
+}: {
+  op: string;
+  diff: ReturnType<typeof sizeDiff>;
+  chars: { in: number; out: number };
+}) {
   const grew = diff.delta > 0;
   const same = diff.delta === 0;
   const tone = same ? "text-muted" : grew ? "text-warn" : "text-positive";
@@ -318,14 +344,19 @@ function SizeBar({ op, diff }: { op: string; diff: ReturnType<typeof sizeDiff> }
   const outLabel = op === "encode" ? "Base64" : "decoded";
   const deltaStr = same ? "no change" : `${grew ? "+" : "−"}${formatBytes(Math.abs(diff.delta))}`;
   const pctStr = `${grew ? "+" : diff.pct < 0 ? "−" : ""}${Math.abs(diff.pct).toFixed(1)}%`;
+  const cfmt = (n: number) => `${n.toLocaleString()} char${n === 1 ? "" : "s"}`;
   return (
     <div className="panel flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 readout tabular">
       <span className="flex items-center gap-2">
         <span className="text-faint">{inLabel}</span>
         <span className="text-ink">{formatBytes(diff.inBytes)}</span>
+        <span className="text-faint">·</span>
+        <span className="text-ink">{cfmt(chars.in)}</span>
         <ArrowRight size={12} className="text-faint" />
         <span className="text-faint">{outLabel}</span>
         <span className="text-ink">{formatBytes(diff.outBytes)}</span>
+        <span className="text-faint">·</span>
+        <span className="text-ink">{cfmt(chars.out)}</span>
       </span>
       <span className={cn("flex items-center gap-2", tone)}>
         <span>{deltaStr}</span>

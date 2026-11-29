@@ -21,10 +21,14 @@ export type Newline = "lf" | "crlf";
 export type EncodeInput = "text" | "hex";
 export type DecodeOutput = "text" | "hex";
 export type JsonFormat = "off" | "pretty" | "compact";
+/** Pre-encode minification of a text payload, to shorten the result. */
+export type MinifyMode = "off" | "json" | "linebreaks" | "whitespace";
 
 export interface EncodeOptions {
   /** Interpret the input box as UTF-8 text or as hex bytes. */
   input: EncodeInput;
+  /** Strip formatting from the text before encoding (text input only). */
+  minify: MinifyMode;
   alphabet: Alphabet;
   /** Emit `=` padding. */
   padding: boolean;
@@ -57,7 +61,11 @@ export type Base64Result =
       inBytes: number;
       /** Size of the meaningful output payload, in bytes. */
       outBytes: number;
-      /** A non-fatal note, e.g. when a post-decode step was skipped. */
+      /** Character length of the input payload (its string form). */
+      inChars: number;
+      /** Character length of the output string. */
+      outChars: number;
+      /** A non-fatal note, e.g. when a step was skipped. */
       note?: string;
     }
   | { ok: false; error: string };
@@ -171,6 +179,22 @@ function wrapLines(s: string, width: number, nl: string): string {
   return parts.join(nl);
 }
 
+function minifyText(text: string, mode: MinifyMode): { text: string; note?: string } {
+  switch (mode) {
+    case "json": {
+      const p = parseJson(text);
+      if (!p.ok) return { text, note: "Input is not valid JSON — minify was skipped." };
+      return { text: JSON.stringify(p.value) };
+    }
+    case "linebreaks":
+      return { text: text.replace(/\r\n|\r|\n/g, "") };
+    case "whitespace":
+      return { text: text.replace(/\s+/g, "") };
+    default:
+      return { text };
+  }
+}
+
 function applyJson(
   text: string,
   fmt: JsonFormat,
@@ -186,9 +210,16 @@ function applyJson(
 /* -------------------------------------------------------------- public API */
 
 export function encodeBase64(input: string, o: EncodeOptions): Base64Result {
+  let source = input;
+  let note: string | undefined;
+  if (o.input === "text" && o.minify !== "off") {
+    const m = minifyText(input, o.minify);
+    source = m.text;
+    note = m.note;
+  }
   let bytes: Uint8Array;
   try {
-    bytes = o.input === "hex" ? hexToBytes(input) : enc.encode(input);
+    bytes = o.input === "hex" ? hexToBytes(input) : enc.encode(source);
   } catch (e) {
     return { ok: false, error: msg(e) };
   }
@@ -200,7 +231,16 @@ export function encodeBase64(input: string, o: EncodeOptions): Base64Result {
   } else {
     value = wrapLines(b64, o.wrap, o.newline === "crlf" ? "\r\n" : "\n");
   }
-  return { ok: true, value, inBytes: bytes.length, outBytes: enc.encode(value).length };
+  const inChars = o.input === "hex" ? bytes.length : source.length;
+  return {
+    ok: true,
+    value,
+    inBytes: bytes.length,
+    outBytes: enc.encode(value).length,
+    inChars,
+    outChars: value.length,
+    note,
+  };
 }
 
 export function decodeBase64(input: string, o: DecodeOptions): Base64Result {
@@ -215,7 +255,8 @@ export function decodeBase64(input: string, o: DecodeOptions): Base64Result {
   const outBytes = bytes.length;
 
   if (o.output === "hex") {
-    return { ok: true, value: bytesToHexDump(bytes), inBytes, outBytes };
+    const dump = bytesToHexDump(bytes);
+    return { ok: true, value: dump, inBytes, outBytes, inChars: clean.length, outChars: dump.length };
   }
 
   let text = dec.decode(bytes);
@@ -232,7 +273,7 @@ export function decodeBase64(input: string, o: DecodeOptions): Base64Result {
     text = j.text;
     note = j.note ?? note;
   }
-  return { ok: true, value: text, inBytes, outBytes, note };
+  return { ok: true, value: text, inBytes, outBytes, inChars: clean.length, outChars: text.length, note };
 }
 
 /** Size-diff summary for the readout bar. `ratio` is out/in. */

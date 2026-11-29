@@ -109,15 +109,16 @@ export const TOOLS: ToolDef[] = [
     tagline: "Encode & decode Base64 with alphabet, padding, wrapping, hex, data-URI and JSON options",
     description:
       "Encode or decode Base64 and Base64URL with full control: standard or URL-safe alphabet, padding on/off, MIME/PEM line wrapping, data-URI output, hex in/out, and a post-decode pipeline (URL-decode, JSON pretty / compact / sort). Shows the size diff. UTF-8 aware, fully client-side.",
-    keywords: ["base64 encode", "base64 decode", "base64url", "base64 converter", "atob btoa", "base64 to json", "base64 jq", "base64 data uri", "base64 line wrap", "base64 to hex"],
+    keywords: ["base64 encode", "base64 decode", "base64url", "base64 converter", "atob btoa", "base64 to json", "base64 jq", "base64 data uri", "base64 line wrap", "base64 to hex", "minify json base64", "shortest base64", "base64 length"],
     icon: Binary,
     status: "stable",
     widget: "base64-studio",
     howItWorks:
-      "Base64 represents binary data using 64 ASCII characters to embed data in URLs, JSON, data URIs and email. This tool is UTF-8 aware, so emoji and non-Latin scripts round-trip correctly. When encoding you choose the alphabet (standard +/ or URL-safe -_), whether to emit = padding, how to wrap long lines (76 for MIME, 64 for PEM, or a custom width with LF or CRLF), and whether to wrap the result as a data:…;base64,… URI with a MIME type; input can be read as text or as hex bytes. When decoding, lenient mode ignores whitespace, strips a data-URI prefix, accepts either alphabet and auto-pads; the bytes can be shown as UTF-8 text or a hex dump, and a text result can be piped through URL-decode and a JSON formatter — pretty, compact (like jq -c) or sorted keys (jq -S). A size readout shows the payload before and after, with the percentage change, so you can see the ~33% Base64 overhead directly.",
+      "Base64 represents binary data using 64 ASCII characters to embed data in URLs, JSON, data URIs and email. This tool is UTF-8 aware, so emoji and non-Latin scripts round-trip correctly. When encoding you choose the alphabet (standard +/ or URL-safe -_), whether to emit = padding, how to wrap long lines (76 for MIME, 64 for PEM, or a custom width with LF or CRLF), and whether to wrap the result as a data:…;base64,… URI with a MIME type; input can be read as text or as hex bytes. To get the shortest possible result you can minify the text first — compact a JSON payload, strip line breaks, or remove all whitespace — before encoding. When decoding, lenient mode ignores whitespace, strips a data-URI prefix, accepts either alphabet and auto-pads; the bytes can be shown as UTF-8 text or a hex dump, and a text result can be piped through URL-decode and a JSON formatter — pretty, compact (like jq -c) or sorted keys (jq -S). A size readout shows the payload before and after, in both bytes and character count, with the percentage change, so you can see the ~33% Base64 overhead directly.",
     faq: [
       { q: "What is the difference between Base64 and Base64URL?", a: "Base64URL is a URL- and filename-safe variant: it replaces '+' with '-', '/' with '_', and usually omits '=' padding, so it can be used in query strings and paths without escaping. Pick the URL-safe alphabet and turn padding off." },
       { q: "Can it reformat JSON after decoding, like jq?", a: "Yes. When decoding to text, set JSON to Pretty for indented output, or -c for compact single-line (the jq -c equivalent), and toggle Sort keys for jq -S style sorted output. Non-JSON output is left untouched." },
+      { q: "How do I make the encoded result as short as possible?", a: "When encoding text, use Minify input: JSON (compact) strips all insignificant whitespace from a JSON payload, or choose Strip line breaks or Remove all whitespace for other text. Combine with the URL-safe alphabet and padding off for the fewest characters. The size readout shows the resulting byte and character counts." },
       { q: "How do I make a data URI or wrap lines for PEM/MIME?", a: "When encoding, turn on Data URI and set a MIME type for a data:…;base64,… string, or leave it off and choose a line-wrap width — 76 for MIME, 64 for PEM, or a custom width — with LF or CRLF newlines." },
       { q: "Does it handle Unicode and binary/hex?", a: "Yes. Text is UTF-8 encoded before Base64, and you can also feed hex bytes in or read the decoded bytes out as a hex dump for binary data." },
       { q: "Is it safe to paste sensitive data?", a: "Everything runs in your browser; nothing is uploaded. That said, Base64 is encoding, not encryption — it is not a way to keep data secret." },
@@ -127,6 +128,7 @@ export const TOOLS: ToolDef[] = [
       { label: "Decode “aGVsbG8=”", query: "op=decode&i=aGVsbG8%3D" },
       { label: "Decode to compact JSON (jq -c)", query: "op=decode&jf=compact&i=eyAiYiI6IDIsICJhIjogMSB9" },
       { label: "Encode as a data URI", query: "op=encode&du=true&mime=text%2Fplain&i=Hello" },
+      { label: "Minify JSON → shortest Base64", query: "op=encode&min=json&al=url&pad=false&i=%7B%0A%20%20%22a%22%3A%201%0A%7D" },
     ],
     related: ["text/url-encode", "text/html-entities", "text/transform", "json/viewer"],
     aliases: ["b64", "base64 to json", "base64 jq", "base64 data uri"],
