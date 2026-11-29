@@ -4,20 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import Script from "next/script";
 
-const GA_ID = process.env.NEXT_PUBLIC_GA_ID;
-
-declare global {
-  interface Window {
-    dataLayer?: unknown[];
-    gtag?: (...args: unknown[]) => void;
-  }
-}
-
-/** Browsers that ask not to be tracked (Do Not Track or Global Privacy Control) are excluded. */
-function optedOut(): boolean {
-  const nav = navigator as Navigator & { globalPrivacyControl?: boolean };
-  return nav.doNotTrack === "1" || nav.globalPrivacyControl === true;
-}
+import { GA_ID, optedOut } from "@/lib/tool-analytics";
 
 /**
  * Google Analytics 4. Loads only when NEXT_PUBLIC_GA_ID is set (production).

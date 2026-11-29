@@ -1,5 +1,7 @@
 "use client";
 
+import { trackToolComplete } from "@/lib/tool-analytics";
+
 import { useEffect, useMemo, useRef } from "react";
 import {
   useQueryState,
@@ -298,7 +300,7 @@ export function Base64StudioWidget() {
           <div className={cn("panel registered flex flex-col", error && "border-danger/50")}>
             <div className="flex items-center justify-between border-b border-edge px-3 py-2">
               <span className="readout">Output</span>
-              <CopyButton value={output} label="Copy result" />
+              <CopyButton value={output} label="Copy result" onCopied={() => trackToolComplete("base64", "copy")} />
             </div>
             {error ? (
               <div className="flex min-h-[260px] flex-1 items-center justify-center p-6">

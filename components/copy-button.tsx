@@ -10,11 +10,13 @@ export function CopyButton({
   label = "Copy",
   className,
   disabled,
+  onCopied,
 }: {
   value: string;
   label?: string;
   className?: string;
   disabled?: boolean;
+  onCopied?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -29,8 +31,10 @@ export function CopyButton({
     } catch {
       setCopied(false);
       setFailed(true);
+      return;
     }
-  }, [value]);
+    onCopied?.();
+  }, [value, onCopied]);
 
   return (
     <span className="inline-flex min-w-0 flex-col items-start">
