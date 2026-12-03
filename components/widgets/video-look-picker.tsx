@@ -137,7 +137,7 @@ export function LookPicker({
               <optgroup key={g} label={g}>
                 {LUT_LOOKS.filter((l) => l.group === g).map((l) => (
                   <option key={l.id} value={l.id}>
-                    {g === "Dusk" || g === "Night" ? `${g}: ${l.short}` : l.short}
+                    {g === "Dusk" || g === "Night" || g === "Rain" ? `${g}: ${l.short}` : l.short}
                   </option>
                 ))}
                 {g === "Other" && <option value="custom">{customName ? `Your .cube — ${customName}` : "Your own .cube file…"}</option>}

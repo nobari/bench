@@ -125,7 +125,7 @@ const GREY_DISPLAY = pchip(DJI_TONE, 0.4);
 
 /** Options offered for log footage, in menu order. */
 /** The picker's groups, in order. */
-export const LUT_GROUPS = ["Standard", "Day", "Dusk", "Night", "Other"] as const;
+export const LUT_GROUPS = ["Standard", "Day", "Rain", "Dusk", "Night", "Other"] as const;
 export type LutGroup = (typeof LUT_GROUPS)[number];
 export interface LutOption {
   kind: MathLutKind | FileLutKind;
@@ -164,6 +164,8 @@ export const LUT_OPTIONS: LutOption[] = [
   { kind: "dlogm-night", look: "night", group: "Night", short: "Dark road", use: "Night drives: a black road and sky, lamp-lit trees glowing.", name: "D-Log M → Night, dark road (modelled)", hint: "Night, dark road on the modelled conversion: greys cleared of their tint and darkened along a smooth curve to a black road, lamp-lit colour lifted and given Vivid's richness, a toe that reaches a true black. Not for daylight: it darkens every grey." },
   { kind: "dlogm-night-balanced", look: "night-balanced", group: "Night", short: "Balanced", use: "Night with a dark-grey road and brighter lane lines.", name: "D-Log M → Night, balanced (modelled)", hint: "Night, balanced on the modelled conversion: a dark-grey road, brighter lane lines. Not for daylight: it darkens every grey." },
   { kind: "dlogm-night-steady", look: "night-steady", group: "Night", short: "Steady", use: "Night at its calmest: a mid-dark road, the least change from frame to frame.", name: "D-Log M → Night, steady (modelled)", hint: "Night, steady on the modelled conversion: a mid-dark grey road, the brightest lane lines and the least change from frame to frame. Not for daylight: it darkens every grey." },
+  { kind: "dji-official-rain", look: "rain", group: "Rain", short: "Bright", use: "Rainy daytime drives: lush green trees, catchy misty scenery, luminous raindrops, a lighter wet road.", name: "D-Log M → Rain, bright", hint: "For wet daytime drives: DJI's own colour science opened up for rain — the shadows, roadside and trees lifted by up to 2.2 stops with their colour so the greens read lush and the misty scenery ahead stays bright and inviting, grass and leaves turned towards leaf green, extra vibrance for a catchy front, the wet asphalt kept a touch darker than its surroundings by a gentle grey-pull, and a tightened highlight shoulder with near-white desaturation so the bright overcast sky and the raindrops on the glass roll off cleanly and stay luminous rather than clipping. Chosen by eye as the brightest of three cuts on a rainy September expressway drive. A daytime look — it lifts rather than darkens; the deep fill shows the camera's grain in the darkest corners." },
+  { kind: "dlogm-rain", look: "rain", group: "Rain", short: "Bright", use: "Rainy daytime drives: lush green trees, catchy misty scenery, luminous raindrops, a lighter wet road.", name: "D-Log M → Rain, bright (modelled)", hint: "Rain, bright on the modelled conversion: the shadows and roadside lifted so trees read lush and the misty scenery stays bright, greens turned towards leaf green, extra vibrance, the wet road kept a touch darker, and a tightened highlight shoulder so the sky and raindrops stay clean. A daytime look — it lifts rather than darkens." },
   { kind: "dlog", look: "dlog", group: "Other", short: "D-Log (not D-Log M)", use: "For D-Log footage (Mavic 3 Pro Hasselblad, Inspire 3, Zenmuse), not D-Log M.", name: "D-Log → Rec.709 (DJI)", hint: "DJI's published D-Log curve and D-Gamut matrix (Mavic 3 Pro Hasselblad camera, Inspire 3, Zenmuse), rendered with the same tone as the D-Log M look." },
 ];
 /**
@@ -321,6 +323,18 @@ export const NIGHT_LOOK: Look = { ...VIVID_LOOK, skin: 0, exposure: 0, toe: 0, l
 export const NIGHT_BALANCED_LOOK: Look = { ...NIGHT_LOOK, con: 1.08, greyPull: 1.2, greyPivot: 0.8, nightToe: 0.05 };
 /** Night at its calmest: the pull at 0.8 from 0.8, contrast 1.05, the toe from 0.04; the road is a mid-dark grey. */
 export const NIGHT_STEADY_LOOK: Look = { ...NIGHT_LOOK, con: 1.05, greyPull: 0.8, greyPivot: 0.8, nightToe: 0.04 };
+/**
+ * Rain, bright — asked for from this clip (a wet intercity-expressway drive, Sept 2026, "the road kind of dark, the
+ * trees green, the front scenery catchy, the raindrops beautiful"), the brightest of three cuts chosen in a
+ * side-by-side on real frames. Vivid's base opened up for rain: a strong shadow fill (up to 2.2 stops with colour)
+ * lifts the roadside, trees and misty scenery so the greens read lush and the view ahead stays inviting; the greens
+ * are turned towards leaf green (duskGreens) and vibrance is raised for a catchy front; the wet asphalt is kept a
+ * touch darker than its surroundings by a gentle grey-pull; and the highlight shoulder is tightened (0.85) with
+ * near-white desaturation so the bright overcast sky and the raindrops on the glass roll off cleanly and stay
+ * luminous rather than clipping. A daytime look — it lifts rather than darkens; the deep fill shows the camera's
+ * grain in the darkest corners.
+ */
+export const RAIN_LOOK: Look = { ...VIVID_LOOK, exposure: 0.30, warm: 0.03, sat: 1.12, hiDesat: 0.30, vibrance: 0.38, skin: 0.3, con: 1.04, shoulder: 0.85, toe: 0.05, lift: 0.018, greyPull: 0.22, greyPivot: 0.60, fill: 2.2, fillSlope: 0.66, fillPivot: 0.52, fillSat: 0.30, green: 1.0, greenTurn: 0.70 };
 const NATURAL_LOOK: Look = { ...PLAIN, sat: 0.88, con: 0.94 };
 const LOOKS: Record<MathLutKind | FileLutKind, Look> = {
   "dji-official": PLAIN,
@@ -334,8 +348,10 @@ const LOOKS: Record<MathLutKind | FileLutKind, Look> = {
   "dji-official-night-balanced": NIGHT_BALANCED_LOOK,
   "dji-official-night-steady": NIGHT_STEADY_LOOK,
   "dji-official-study": STUDY_LOOK,
+  "dji-official-rain": RAIN_LOOK,
   dlogm: PLAIN,
   "dlogm-study": STUDY_LOOK,
+  "dlogm-rain": RAIN_LOOK,
   "dlogm-natural": NATURAL_LOOK,
   "dlogm-vivid": VIVID_LOOK,
   "dlogm-vivid-sky": DEEP_SKY_LOOK,
