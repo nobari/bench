@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The Colour tab's conversion picker: a look chosen from groups (Standard, Day, Dusk, Night, Other), the frame at the
+ * The Colour tab's conversion picker: a look chosen from groups (Standard, Day, Rain, Dusk, Night, Illuminations, Other), the frame at the
  * playhead through every look of the chosen group to pick from by eye, and one line on what the look is for with its
  * measurements folded away. Every D-Log M look is built on DJI's own LUT file, served by this site. The saved value
  * stays the clip's LutKind.
@@ -137,7 +137,7 @@ export function LookPicker({
               <optgroup key={g} label={g}>
                 {LUT_LOOKS.filter((l) => l.group === g).map((l) => (
                   <option key={l.id} value={l.id}>
-                    {g === "Dusk" || g === "Night" || g === "Rain" ? `${g}: ${l.short}` : l.short}
+                    {g === "Dusk" || g === "Night" || g === "Rain" || g === "Illuminations" ? `${g}: ${l.short}` : l.short}
                   </option>
                 ))}
                 {g === "Other" && <option value="custom">{customName ? `Your .cube — ${customName}` : "Your own .cube file…"}</option>}

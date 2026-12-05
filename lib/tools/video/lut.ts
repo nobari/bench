@@ -125,7 +125,7 @@ const GREY_DISPLAY = pchip(DJI_TONE, 0.4);
 
 /** Options offered for log footage, in menu order. */
 /** The picker's groups, in order. */
-export const LUT_GROUPS = ["Standard", "Day", "Rain", "Dusk", "Night", "Other"] as const;
+export const LUT_GROUPS = ["Standard", "Day", "Rain", "Dusk", "Night", "Illuminations", "Other"] as const;
 export type LutGroup = (typeof LUT_GROUPS)[number];
 export interface LutOption {
   kind: MathLutKind | FileLutKind;
@@ -166,6 +166,12 @@ export const LUT_OPTIONS: LutOption[] = [
   { kind: "dlogm-night-steady", look: "night-steady", group: "Night", short: "Steady", use: "Night at its calmest: a mid-dark road, the least change from frame to frame.", name: "D-Log M → Night, steady (modelled)", hint: "Night, steady on the modelled conversion: a mid-dark grey road, the brightest lane lines and the least change from frame to frame. Not for daylight: it darkens every grey." },
   { kind: "dji-official-rain", look: "rain", group: "Rain", short: "Bright", use: "Rainy daytime drives: lush green trees, catchy misty scenery, luminous raindrops, a lighter wet road.", name: "D-Log M → Rain, bright", hint: "For wet daytime drives: DJI's own colour science opened up for rain — the shadows, roadside and trees lifted by up to 2.2 stops with their colour so the greens read lush and the misty scenery ahead stays bright and inviting, grass and leaves turned towards leaf green, extra vibrance for a catchy front, the wet asphalt kept a touch darker than its surroundings by a gentle grey-pull, and a tightened highlight shoulder with near-white desaturation so the bright overcast sky and the raindrops on the glass roll off cleanly and stay luminous rather than clipping. Chosen by eye as the brightest of three cuts on a rainy September expressway drive. A daytime look — it lifts rather than darkens; the deep fill shows the camera's grain in the darkest corners." },
   { kind: "dlogm-rain", look: "rain", group: "Rain", short: "Bright", use: "Rainy daytime drives: lush green trees, catchy misty scenery, luminous raindrops, a lighter wet road.", name: "D-Log M → Rain, bright (modelled)", hint: "Rain, bright on the modelled conversion: the shadows and roadside lifted so trees read lush and the misty scenery stays bright, greens turned towards leaf green, extra vibrance, the wet road kept a touch darker, and a tightened highlight shoulder so the sky and raindrops stay clean. A daytime look — it lifts rather than darkens." },
+  { kind: "dji-official-illum-balanced", look: "illum-balanced", group: "Illuminations", short: "Balanced", use: "Night city illuminations: vivid warm lights with a dark road and sky — the all-round look.", name: "D-Log M → Illuminations, balanced", hint: "For night city drives and illuminations: DJI's own colour science with the road and sky taken down and the lamp-lit colour lifted and enriched — the gold tree-lights and shop signs read vivid and warm while the asphalt goes dark under clean lane lines, a soft highlight shoulder keeping the bulbs luminous rather than blown. The balanced, all-round look. Measured on the Omotesandō avenue frame (of 255): asphalt 59 → 14, the tree-lights' saturation 0.64 → 0.77 at the same brightness. Not for daylight — it darkens the road and sky." },
+  { kind: "dlogm-illum-balanced", look: "illum-balanced", group: "Illuminations", short: "Balanced", use: "Night city illuminations: vivid warm lights with a dark road and sky — the all-round look.", name: "D-Log M → Illuminations, balanced (modelled)", hint: "Illuminations, balanced on the modelled conversion: the road and sky darkened, the lamp-lit gold and signs lifted and enriched, a soft shoulder keeping the bulbs luminous. Not for daylight." },
+  { kind: "dji-official-illum-neon", look: "illum-neon", group: "Illuminations", short: "Neon", use: "City illuminations pulled cool and punchy: the darkest road, the most saturated lights and signage.", name: "D-Log M → Illuminations, neon", hint: "The illuminations look pulled cool and punchy: the deepest road of the three (asphalt 59 → 3 of 255, near-black under the lane lines), more saturation and contrast and a touch less warmth, so the blue, red and magenta signage and the gold both read at full strength (tree-light saturation 0.64 → 0.79). The city at full tilt. Not for daylight." },
+  { kind: "dlogm-illum-neon", look: "illum-neon", group: "Illuminations", short: "Neon", use: "City illuminations pulled cool and punchy: the darkest road, the most saturated lights and signage.", name: "D-Log M → Illuminations, neon (modelled)", hint: "Illuminations, neon on the modelled conversion: the deepest road, more saturation and contrast, a touch less warmth, so the signage and the gold both read at full strength. Not for daylight." },
+  { kind: "dji-official-illum-golden", look: "illum-golden", group: "Illuminations", short: "Golden", use: "City illuminations kept warm and bright: the lights bloom and the road stays a touch more visible.", name: "D-Log M → Illuminations, golden", hint: "The illuminations look kept warm and bright: the champagne tree-lights bloom and the whole avenue holds a cosy glow, with the road only lightly darkened so more of it stays visible (asphalt 59 → 30 of 255, the tree-lights brightened 107 → 124 and richer at 0.75). The softest, most inviting of the three. Not for daylight." },
+  { kind: "dlogm-illum-golden", look: "illum-golden", group: "Illuminations", short: "Golden", use: "City illuminations kept warm and bright: the lights bloom and the road stays a touch more visible.", name: "D-Log M → Illuminations, golden (modelled)", hint: "Illuminations, golden on the modelled conversion: the tree-lights bloom, the whole avenue holds a cosy glow, the road only lightly darkened. Not for daylight." },
   { kind: "dlog", look: "dlog", group: "Other", short: "D-Log (not D-Log M)", use: "For D-Log footage (Mavic 3 Pro Hasselblad, Inspire 3, Zenmuse), not D-Log M.", name: "D-Log → Rec.709 (DJI)", hint: "DJI's published D-Log curve and D-Gamut matrix (Mavic 3 Pro Hasselblad camera, Inspire 3, Zenmuse), rendered with the same tone as the D-Log M look." },
 ];
 /**
@@ -335,6 +341,22 @@ export const NIGHT_STEADY_LOOK: Look = { ...NIGHT_LOOK, con: 1.05, greyPull: 0.8
  * grain in the darkest corners.
  */
 export const RAIN_LOOK: Look = { ...VIVID_LOOK, exposure: 0.30, warm: 0.03, sat: 1.12, hiDesat: 0.30, vibrance: 0.38, skin: 0.3, con: 1.04, shoulder: 0.85, toe: 0.05, lift: 0.018, greyPull: 0.22, greyPivot: 0.60, fill: 2.2, fillSlope: 0.66, fillPivot: 0.52, fillSat: 0.30, green: 1.0, greenTurn: 0.70 };
+/**
+ * Illuminations, asked for from a night drive down Omotesandō under the Christmas tree-lights (Dec 2026, "showcase the
+ * illuminations on the sides, the road a little dark, the sky dark, the lights very vivid and attractive"), developed on
+ * real frames of clip 0486 and chosen as three cuts in a side-by-side. Vivid's base turned to a lit city street: the
+ * low-saturation road and sky are cleared of tint and pulled down a power curve (greyPull/greyDesat, the Night move) so
+ * the asphalt goes dark under clean lane lines, the saturated warm lamp-lit colour is lifted (warmLift) and given more
+ * vibrance so the gold tree-lights and shop signs read vivid, and a tightened highlight shoulder with near-white
+ * desaturation keeps the bulbs luminous rather than blown. A night look — it darkens the road and sky. Three strengths,
+ * all kept after a side-by-side (asphalt luma · tree-light saturation, measured on the avenue frame of 255; DJI's file
+ * 59 · 0.64): balanced (this one) 14 · 0.77; neon 3 · 0.79; golden 30 · 0.75.
+ */
+export const ILLUM_BALANCED_LOOK: Look = { ...VIVID_LOOK, skin: 0, exposure: -0.02, warm: 0.05, blueHue: 0.05, sat: 1.14, hiDesat: 0.3, vibrance: 0.4, con: 1.08, shoulder: 0.84, toe: 0, lift: 0, greyDesat: 0.7, greyPull: 0.95, greyPivot: 0.8, warmLift: 0.28, nightToe: 0.05 };
+/** Illuminations pulled cool and punchy: the deepest road, the most saturated signage and lights, a touch less warmth. */
+export const ILLUM_NEON_LOOK: Look = { ...VIVID_LOOK, skin: 0, exposure: -0.05, warm: -0.02, blueHue: 0.08, sat: 1.22, hiDesat: 0.28, vibrance: 0.46, con: 1.12, shoulder: 0.82, toe: 0, lift: 0, greyDesat: 0.85, greyPull: 1.2, greyPivot: 0.8, warmLift: 0.18, nightToe: 0.06 };
+/** Illuminations kept warm and bright: the tree-lights bloom, the road only lightly darkened so more of it stays visible. */
+export const ILLUM_GOLDEN_LOOK: Look = { ...VIVID_LOOK, skin: 0, exposure: 0.06, warm: 0.1, blueHue: 0.03, sat: 1.12, hiDesat: 0.33, vibrance: 0.34, con: 1.05, shoulder: 0.86, toe: 0.02, lift: 0.006, greyDesat: 0.55, greyPull: 0.6, greyPivot: 0.78, warmLift: 0.35, nightToe: 0.03 };
 const NATURAL_LOOK: Look = { ...PLAIN, sat: 0.88, con: 0.94 };
 const LOOKS: Record<MathLutKind | FileLutKind, Look> = {
   "dji-official": PLAIN,
@@ -349,6 +371,9 @@ const LOOKS: Record<MathLutKind | FileLutKind, Look> = {
   "dji-official-night-steady": NIGHT_STEADY_LOOK,
   "dji-official-study": STUDY_LOOK,
   "dji-official-rain": RAIN_LOOK,
+  "dji-official-illum-balanced": ILLUM_BALANCED_LOOK,
+  "dji-official-illum-neon": ILLUM_NEON_LOOK,
+  "dji-official-illum-golden": ILLUM_GOLDEN_LOOK,
   dlogm: PLAIN,
   "dlogm-study": STUDY_LOOK,
   "dlogm-rain": RAIN_LOOK,
@@ -361,6 +386,9 @@ const LOOKS: Record<MathLutKind | FileLutKind, Look> = {
   "dlogm-night": NIGHT_LOOK,
   "dlogm-night-balanced": NIGHT_BALANCED_LOOK,
   "dlogm-night-steady": NIGHT_STEADY_LOOK,
+  "dlogm-illum-balanced": ILLUM_BALANCED_LOOK,
+  "dlogm-illum-neon": ILLUM_NEON_LOOK,
+  "dlogm-illum-golden": ILLUM_GOLDEN_LOOK,
   dlog: PLAIN,
 };
 const smoothstep = (a: number, b: number, x: number) => {
