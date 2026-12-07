@@ -1,5 +1,7 @@
 "use client";
 
+import { trackToolComplete } from "@/lib/tool-analytics";
+
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { normalizeObscure } from "@/lib/tools/video/obscure";
@@ -3960,6 +3962,7 @@ export function VideoEditorWidget() {
     setShorts((l) => l.map((y) => (y.id === x.id ? { ...y, exported: { name, bytes: file.size, at: Date.now() } } : y)));
     await store.writeText(`${SHORTS_FOLDER}/${shortFileName(index, x, "post")}`, shortPostText(derived, x.targets, index, (projectRef.current?.shorts ?? []).length, seconds));
     setFilesVersion((v) => v + 1);
+    trackToolComplete("video-editor", "export_short");
     await checkWritten(name, "quick");
     return file;
   };
@@ -4235,6 +4238,7 @@ export function VideoEditorWidget() {
       notifyDone("Export finished", `${name} — ${fmtBytes(result.bytesWritten)} in ${fmtDuration(result.activeMs)}`, lastProgress.current ?? undefined);
       savePriors(profile, result.measured);
       setDone({ kind: "done", at: Date.now(), name, folder, seconds: result.seconds, bytes: result.bytesWritten, activeMs: result.activeMs, pausedMs: result.pausedMs, estimatedMs: estimate.wallSeconds * 1000, codec: output.codec, width: outW, height: outH, bitrateMbps: output.bitrateMbps, audioKbps: project.export.audioBitrateKbps, parts: result.parts, resumedFrom: result.resumedFrom, joinMode: result.join?.mode, join: result.join, steps: lastProgress.current?.steps ?? [], events: [...eventsRef.current], skipped: result.skipped, copiedSeconds: result.copiedSeconds, descriptions: result.descriptions, checking: (project.export.check ?? "full") === "off" ? null : { stage: "Reading the index", fraction: 0 } });
+      trackToolComplete("video-editor", "export_video");
       void checkWritten(name);
       setFilesVersion((v) => v + 1);
       const stepMs = (kind: StepProgress["kind"]) => result.steps.filter((s) => s.kind === kind).reduce((a, s) => a + s.elapsedMs, 0);

@@ -1,5 +1,7 @@
 "use client";
 
+import { trackToolComplete } from "@/lib/tool-analytics";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { parseAsBoolean, parseAsInteger, parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import { AlertTriangle, Archive, Download, FolderDown, Loader, Sparkles, Trash2, Upload, X } from "lucide-react";
@@ -294,6 +296,7 @@ export function VideoConverterWidget() {
             urlsRef.current.push(url);
           }
           patch(job.id, { status: "done", progress: 1, result, url });
+          trackToolComplete("video-converter", "convert_video");
         } catch (e) {
           if (e instanceof DOMException && e.name === "AbortError") patch(job.id, { status: "cancelled", error: "Cancelled." });
           else patch(job.id, { status: "error", error: e instanceof Error ? e.message : String(e) });

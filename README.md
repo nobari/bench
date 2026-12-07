@@ -139,7 +139,7 @@ Copy `.env.example` to `.env.local`. All are optional — the app runs fully wit
 | Variable | Purpose |
 | --- | --- |
 | `NEXT_PUBLIC_SITE_URL` | Overrides the canonical URL for metadata/sitemap/OG. Defaults to `https://bench.bozmoz.com` in every environment. Preview builds are noindex. |
-| `NEXT_PUBLIC_GA_ID` | Google Analytics 4 measurement ID. Unset = no analytics. Page views omit query strings. Base64, Markdown and Archive Creator also report completed actions. DNT/GPC browsers are excluded. |
+| `NEXT_PUBLIC_GA_ID` | Google Analytics 4 measurement ID. Unset = no analytics. Page views omit query strings. Base64, Markdown, Archive Creator, Video Editor and Video Converter also report completed actions. DNT/GPC browsers are excluded. |
 | `GITHUB_REPO` | `owner/repo` that receives "Suggest a tool" issues. |
 | `GITHUB_TOKEN` | Fine-grained PAT with **Issues: write**. Without it, the suggest form falls back to opening a prefilled GitHub issue. |
 
