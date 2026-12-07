@@ -147,6 +147,7 @@ const SHORTCUTS: [string, string][] = [
   ["Home / End", "Start or end of the timeline"],
   ["Q / W", "Trim the clip under the playhead to start or end here"],
   ["C", "Split the clip at the playhead"],
+  ["X", "Cut out a stretch: press at its start, again at its end — removes it (across clips) and closes the gap"],
   ["J", "Merge or join the selected clip with the next (⇧J unjoins it from the previous)"],
   ["[ / ]", "Move the selected clip earlier or later"],
   ["I / O", "Short mode: start or end the short at the playhead (a new short when there is none)"],
@@ -334,6 +335,8 @@ export function VideoEditorWidget() {
   const [selectedTransition, setSelectedTransition] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("trim");
   const [playhead, setPlayhead] = useState(0);
+  /** X arms a removal at this timeline time; a second X removes everything between it and the playhead. Null when unarmed. */
+  const [cutStart, setCutStart] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [zoom, setZoom] = useState(1);
   const zoomRef = useRef(1);
@@ -1577,6 +1580,38 @@ export function VideoEditorWidget() {
       setProject((p) => ({ ...p, clips: splitClip(p.clips, under.clip.id, t) }));
       return true;
     },
+    /**
+     * X — cut out a stretch while watching, no marks or selecting. The first press arms the start at the playhead; the
+     * second removes everything between it and the playhead and butts the footage together — across clip boundaries too,
+     * since removeRange works in timeline time — then plays on from the join. Esc clears an armed start.
+     */
+    cutHere: () => {
+      const t = Math.max(0, Math.min(durationRef.current, playheadRef.current));
+      if (cutStart == null) {
+        setCutStart(t);
+        setStatus(`Cut armed at ${fmtTime(t)} — press X at the end to remove it (Esc cancels)`);
+        return true;
+      }
+      const a = Math.min(cutStart, t), b = Math.max(cutStart, t);
+      setCutStart(null);
+      if (b - a < 1 / fpsRef.current - 1e-6) {
+        setStatus("Cut cancelled — start and end were on the same frame");
+        return true;
+      }
+      setProject((p) => ({ ...p, clips: removeRange(p.clips, a, b) }));
+      setSelected(null);
+      setSelectedTransition(null);
+      seekTo(a);
+      setStatus(`Cut out ${fmtTime(b - a)} (${fmtTime(a)}–${fmtTime(b)}) — playing on from the join`);
+      return true;
+    },
+    /** Esc while a cut is armed: forget the armed start. */
+    cancelCut: () => {
+      if (cutStart == null) return false;
+      setCutStart(null);
+      setStatus("Cut cancelled");
+      return true;
+    },
     deleteSelected: () => {
       if (!selected) return false;
       const id = selected;
@@ -1699,6 +1734,7 @@ export function VideoEditorWidget() {
           setSelectedRegion(null);
           setSelectedZoom(null);
           setSelectedLabel(null);
+          trimActionsRef.current.cancelCut();
         }
         else if (e.key === "m" || e.key === "M") setPreviewMuted((m) => !m);
         else if (e.key === "s" || e.key === "S") void saveFrame(e.altKey ? "png" : e.shiftKey ? "jpeg" : "thumb");
@@ -1706,6 +1742,7 @@ export function VideoEditorWidget() {
         else if (e.key === "q" || e.key === "Q") { if (!e.repeat) trimActionsRef.current.trimStartHere(); }
         else if (e.key === "w" || e.key === "W") { if (!e.repeat) trimActionsRef.current.trimEndHere(); }
         else if (e.key === "c" || e.key === "C") { if (!e.repeat) trimActionsRef.current.splitHere(); }
+        else if (e.key === "x" || e.key === "X") { if (!e.repeat) trimActionsRef.current.cutHere(); }
         else if (e.key === "j" || e.key === "J") { if (!e.repeat) (e.shiftKey ? trimActionsRef.current.unjoinSelected : trimActionsRef.current.mergeSelected)(); }
         else if (e.key === "[" || e.key === "]") { if (!e.repeat) trimActionsRef.current.moveSelected(e.key === "[" ? -1 : 1); }
         else if (e.key === "l" || e.key === "L") { if (!e.repeat) setLoop((l) => !l); }
@@ -5143,19 +5180,26 @@ export function VideoEditorWidget() {
               <span ref={hoverLabelRef} data-hover-label className="absolute top-0 left-1 rounded-[3px] bg-black/75 px-1 font-mono text-[10px] leading-4 text-white tabular" />
             </div>
             <div ref={dropLineRef} className="pointer-events-none absolute top-5 bottom-0 z-10 w-0.5 bg-accent" style={{ display: "none" }} data-drop-line />
+            {cutStart != null && (
+              <div className="pointer-events-none absolute top-5 bottom-0 z-10 border-x border-[#e5484d] bg-[#e5484d]/20" style={{ left: Math.min(cutStart, playhead) * pxPerSec, width: Math.abs(playhead - cutStart) * pxPerSec }} data-cut-range>
+                <span className="absolute top-0.5 left-1 whitespace-nowrap rounded-[3px] bg-[#e5484d] px-1 text-[10px] leading-4 text-white">cut −{fmtTime(Math.abs(playhead - cutStart))}</span>
+              </div>
+            )}
             <div className="pointer-events-none absolute bottom-0 top-0 w-px bg-[#e5484d]" style={{ left: playhead * pxPerSec }} />
             <div className="pointer-events-none absolute top-0 h-0 w-0 border-x-[5px] border-t-[6px] border-x-transparent border-t-[#e5484d]" style={{ left: playhead * pxPerSec - 5 }} data-playhead-handle />
           </div>
         </div>
         </div>
         <p className="mt-1.5 shrink-0 truncate text-[11.5px] text-faint">
-          Click the ruler to seek · Space plays, hold it for double speed · hold Control to skim the cuts · Q, W and C trim and split at the playhead · S saves the frame (⇧S full-size JPEG, ⌥S PNG) · <kbd className="rounded border border-edge px-1 font-mono">?</kbd> lists every shortcut.
+          Click the ruler to seek · Space plays, hold it for double speed · hold Control to skim the cuts · Q, W and C trim and split · X cuts out a stretch (press at its start, again at its end) · S saves the frame (⇧S full-size JPEG, ⌥S PNG) · <kbd className="rounded border border-edge px-1 font-mono">?</kbd> lists every shortcut.
         </p>
       </div>
   );
 
+  // The editor fills the viewport but is never shorter than its content needs: a min-height, not a fixed height, so a tall
+  // report card plus a many-laned timeline make the editor grow and the page scroll instead of spilling over the page below.
   return (
-    <div ref={rootRef} className={cn("flex min-h-0 flex-col", focus ? "h-[calc(100dvh-16px)] gap-2" : "h-[calc(100dvh-var(--editor-top,240px))] gap-3")} style={{ "--rows-min": `${(job?.kind === "export" ? 0 : 260 + 12) + timelineFloor}px` } as CSSProperties} data-video-editor data-focus-layout={focus ? "on" : "off"}>
+    <div ref={rootRef} className={cn("flex flex-col", focus ? "min-h-[calc(100dvh-16px)] gap-2" : "min-h-[calc(100dvh-var(--editor-top,240px))] gap-3")} style={{ "--rows-min": `${(job?.kind === "export" ? 0 : 260 + 12) + timelineFloor}px` } as CSSProperties} data-video-editor data-focus-layout={focus ? "on" : "off"}>
       {/* project bar */}
       <input ref={templateJsonInput} type="file" accept=".json,application/json" hidden onChange={(e) => e.target.files?.[0] && void importTemplateJson(e.target.files[0])} data-template-input />
       <input ref={relinkInput} type="file" accept="video/*,audio/*,.mp4,.mov,.mp3,.m4a,.wav,.aac,.flac,.ogg" multiple hidden onChange={(e) => e.target.files?.length && void linkFiles(Array.from(e.target.files))} data-relink-input />
@@ -5227,8 +5271,9 @@ export function VideoEditorWidget() {
       )}
       {job?.kind === "export" && <ExportRun job={job} events={events} skipped={skipped} liveRef={liveRef} liveAt={liveAt} onPause={() => setExportPaused(true)} onResume={() => setExportPaused(false)} onStop={() => job.abort.abort()} />}
       {done && job?.kind !== "export" && (
-        /* The result card never takes the preview's room: past two fifths of the editor it scrolls within itself. */
-        <div className="min-h-0 max-h-[42%] shrink-0 overflow-y-auto" data-done-scroll>
+        /* The result card never takes the preview's room: past two fifths of the viewport it scrolls within itself. A
+           viewport unit (not a percentage of the editor) so the cap resolves whether or not the editor's height is fixed. */
+        <div className="min-h-0 max-h-[42dvh] shrink-0 overflow-y-auto" data-done-scroll>
         <ExportDone
           done={done}
           busy={!!job}
@@ -5602,6 +5647,9 @@ export function VideoEditorWidget() {
                 <div className="grid grid-cols-2 gap-1.5" data-trim-actions>
                   <button type="button" disabled={!under} onClick={trimActions.splitHere} className={GHOST} title="Cut the clip under the playhead in two (C)" data-split>
                     <Scissors size={13} /> Split at playhead <Key k="C" />
+                  </button>
+                  <button type="button" disabled={!project.clips.length} onClick={() => trimActions.cutHere()} className={cn(GHOST, cutStart != null && "border-[#e5484d] text-[#e5484d] hover:text-[#e5484d]")} title="Cut out a tunnel, red light or any stretch while watching: press once where it starts, again where it ends — everything between is removed (across clips too) and the footage closes up, playing on from the join. Esc cancels. (X)" data-cut-range-btn>
+                    <Scissors size={13} /> {cutStart != null ? "End cut & remove" : "Cut out a stretch"} <Key k="X" />
                   </button>
                   <button
                     type="button"
