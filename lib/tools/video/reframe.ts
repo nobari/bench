@@ -121,16 +121,19 @@ export function pictureAspect(transform: Transform, srcW: number, srcH: number):
   return transform.rotate % 2 === 1 ? 1 / a : a;
 }
 
-/** One region of the frame and what goes in it: the reframed window, or the whole picture fitted. */
+/** One region of the frame and what goes in it: the reframed window, the whole picture fitted, or a bar drawn from the whole picture's edge. */
 export interface Pane {
   x: number;
   y: number;
   w: number;
   h: number;
-  source: "window" | "whole";
+  source: "window" | "whole" | "bar";
   /** Blur radius in pixels and how dark it goes, for a blurred backdrop. */
   blur?: number;
   dim?: number;
+  /** A "bar": the strip of the fitted whole picture it draws from (fractions of the picture's height), and how it fills. */
+  from?: { y: number; h: number };
+  mode?: "stretch" | "mirror";
 }
 
 /**
@@ -143,18 +146,37 @@ export function framePanes(layout: Layout | null | undefined, outW: number, outH
   const l = layoutSettings(layout);
   const full: Pane = { x: 0, y: 0, w: outW, h: outH, source: "window" };
   if (l.kind === "fill") return [full];
-  const fitW = picAspect >= outW / outH ? outW : outH * picAspect, fitH = fitW / picAspect;
-  const rest = outH - fitH;
-  if (l.kind === "stack" && rest >= 2) {
-    const wideTop = l.wideAt === "top";
-    return [
-      { x: 0, y: wideTop ? fitH : 0, w: outW, h: rest, source: "window" },
-      { x: (outW - fitW) / 2, y: wideTop ? 0 : rest, w: fitW, h: fitH, source: "whole" },
-    ];
+  const baseW = picAspect >= outW / outH ? outW : outH * picAspect, baseH = baseW / picAspect;
+  if (l.kind === "stack") {
+    const rest0 = outH - baseH;
+    if (rest0 >= 2) {
+      const wideTop = l.wideAt === "top";
+      return [
+        { x: 0, y: wideTop ? baseH : 0, w: outW, h: rest0, source: "window" },
+        { x: (outW - baseW) / 2, y: wideTop ? 0 : rest0, w: baseW, h: baseH, source: "whole" },
+      ];
+    }
   }
+  // Fit (and stack with nothing left over): the whole picture, zoomed by `scale` from the whole-of-it (biggest bars)
+  // up to the scale that fills the frame (no bars). When no bars are left, the plain window fills — cheaper and, with
+  // no reframe keys, the same centred crop the zoom was heading towards.
+  const fillScale = outH / baseH;
+  const scale = Math.min(fillScale, Math.max(1, l.scale ?? 1));
+  const fitW = baseW * scale, fitH = baseH * scale;
+  const rest = Math.max(0, outH - fitH);
+  if (rest < 2) return [full];
+  const picX = (outW - fitW) / 2;
+  const topH = rest * Math.min(1, Math.max(0, l.position));
+  const botH = rest - topH;
   const panes: Pane[] = [];
   if (l.background === "blur") panes.push({ ...full, blur: l.blur * outW, dim: l.dim });
-  panes.push({ x: (outW - fitW) / 2, y: (outH - fitH) * Math.min(1, Math.max(0, l.position)), w: fitW, h: fitH, source: "whole" });
+  panes.push({ x: picX, y: topH, w: fitW, h: fitH, source: "whole" });
+  if (l.background === "edge" || l.background === "mirror") {
+    const mode = l.background === "mirror" ? "mirror" : "stretch";
+    const depth = (barH: number) => (mode === "mirror" ? Math.min(1, barH / fitH) : Math.min(0.18, Math.max(0.04, barH / fitH)));
+    if (topH >= 1) panes.push({ x: picX, y: 0, w: fitW, h: topH, source: "bar", mode, from: { y: 0, h: depth(topH) } });
+    if (botH >= 1) panes.push({ x: picX, y: topH + fitH, w: fitW, h: botH, source: "bar", mode, from: { y: 1 - depth(botH), h: depth(botH) } });
+  }
   return panes;
 }
 

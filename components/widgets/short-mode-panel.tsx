@@ -29,11 +29,13 @@ export interface SeamState {
 
 const BAND_CLASS = { short: "text-warn", sweet: "text-positive", ok: "text-muted", over: "text-danger" } as const;
 
-export function ShortsPanel({ shorts, current, duration, fps, playhead, busy, titlesCount, checks, seam, withoutMusic, loop, postText, beats, hasMusic, music, onAnalyseBeats, onCutToBeats, onPunchIns, onSlowHalf, onSelect, onChange, onAdd, onRemove, onDuplicate, onMove, onJump, onMarkIn, onMarkOut, onNudge, onLength, onLoopToggle, onFindSeam, onSuggest, onExport, onWithoutMusic, onSaveCover, onCopyPost, onTitles, onAction }: {
+export function ShortsPanel({ shorts, current, duration, fps, playhead, busy, titlesCount, checks, seam, withoutMusic, loop, postText, beats, hasMusic, music, framing, onAnalyseBeats, onCutToBeats, onPunchIns, onSlowHalf, onSelect, onChange, onAdd, onRemove, onDuplicate, onMove, onJump, onMarkIn, onMarkOut, onNudge, onLength, onLoopToggle, onFindSeam, onSuggest, onExport, onWithoutMusic, onSaveCover, onCopyPost, onTitles, onAction }: {
   beats: { bpm: number; count: number } | null;
   hasMusic: boolean;
   /** The short's Music block (short-music.tsx), composed by the editor, which owns the songs. */
   music?: ReactNode;
+  /** The short's Framing block (zoom + bar style), composed by the editor. */
+  framing?: ReactNode;
   onAnalyseBeats: () => void;
   onCutToBeats: (every: 1 | 2 | 4) => void;
   onPunchIns: (every: 1 | 2 | 4) => void;
@@ -180,6 +182,7 @@ export function ShortsPanel({ shorts, current, duration, fps, playhead, busy, ti
             </span>
           </div>
           {music}
+          {framing}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-muted">Loop</span>
             <select value={current.loop} onChange={(e) => onChange(current.id, { loop: e.target.value as Short["loop"] })} className={cn(INPUT, "h-7")} aria-label="Loop" title={SHORT_LOOPS.find((l) => l.id === current.loop)?.hint} data-short-loop>

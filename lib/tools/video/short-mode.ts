@@ -51,7 +51,7 @@ export function viewFor(project: Project, short: Short | null): Project {
     const tagged = !!project.labels?.some((l) => l.short);
     return sameTitles && !tagged ? project : { ...project, titles: sameTitles ? project.titles : titles, ...(tagged ? { labels: labelsOf(project.labels, null) } : {}) };
   }
-  return { ...project, titles: fillTitles(titlesOf(project.titles, short.id), placeholdersFor(project, short)), ...(project.labels ? { labels: labelsOf(project.labels, short.id) } : {}), safeArea: safeAreaFor(short.targets as PlatformId[]) };
+  return { ...project, titles: fillTitles(titlesOf(project.titles, short.id), placeholdersFor(project, short)), ...(project.labels ? { labels: labelsOf(project.labels, short.id) } : {}), safeArea: safeAreaFor(short.targets as PlatformId[]), layout: short.layout ?? project.layout };
 }
 
 /** The labels one mode shows and exports: a short's own (tagged with its id), or the landscape edit's (untagged). */
@@ -125,6 +125,7 @@ export function shortProject(project: Project, short: Short): Project {
     zooms: zoomsBetween(project.zooms, s.from, s.to),
     ...(project.labels ? { labels } : {}),
     export: { ...applyPreset(project.export, preset), frame: "9:16", range: null, smartCopy: false, review: "off", check: "quick", tags: { ...project.export.tags, title: s.name } },
+    layout: s.layout ?? project.layout,
     safeArea: safeAreaFor(s.targets as PlatformId[]),
     stops: null,
     shorts: [],

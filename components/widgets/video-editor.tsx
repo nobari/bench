@@ -24,7 +24,7 @@ import { TITLE_PRESETS, applyTitlePreset, copyTitlesToShorts } from "@/lib/tools
 import { beatPeriod, cutToBeats, nearestBeat, punchIns, slowStretch, timelineBeats } from "@/lib/tools/video/beat-tools";
 import { analyseBeats } from "@/lib/tools/video/beats";
 import { decodeMono } from "@/lib/tools/video/engine";
-import { DEFAULT_EXPORT, NEUTRAL_GRADE, NEUTRAL_TRANSFORM, TITLE_ALIGNS, TITLE_FAMILIES, TITLE_FONTS, TITLE_POSITIONS, TITLE_SHADOWS, TITLE_WEIGHTS, TRANSITIONS, addTransitionAt, appendMusic, applyAudioTo, applyGradeTo, applyTransitionToAll, clipAt, crossfades, dbToGain, effectiveMusicEnd, estimateExport, exportRange, fmtTime, musicGainAt, musicLength, newId, newProject, newTitle, orderRecordings, placeClips, planExport, removeRange, reorderMusic, setTransition, splitClip, timelineDuration, titleLanes, transitionAt, transitionWindows, CLIP_SPEEDS, canMergeWithNext, clipLength, clipSpeed, groupOf, sourceTimeAt, mergeWithNext, moveClip, unjoin, updateClip, visibleCuts, type Clip, type MediaRef, type MusicTrack, type Project, type ProxyHeight, type Title, type TitleFont, isFileLutKind, FILE_LUT_KINDS, type FileLutKind, type LutKind, type MathLutKind, type TitleAlign, type TitlePosition, type TitleShadow, type Transition, type TransitionKind, type ExportTags, type IntroSettings, type IntroCard, DEFAULT_CARD, cardSettings, hasCard, reorderClip, parseTime, type SteadyLights, STEADY_FRAMES, clampMusicStart, musicUnused, musicBetween, type FillOrder, type FillSettings, type SongPrefs, describeWhere, nameSome, whereSummary, type MediaWhere, exportFingerprint, SOUND_MODES, SOUND_LABELS, soundLevels, applySoundLevels, soundState, type SoundMode, type SoundLevels, FRAMES, FRAME_LABELS, MAX_REFRAME_ZOOM, MIN_CLIP_SPEED, MAX_CLIP_SPEED, type Frame, type Layout, type ReframeKey, type SoundRegion, type RegionPreset, REGION_PRESETS, MIN_REGION_SECONDS, MAX_REGION_RAMP, regionPreset, newRegion, clampSpan, fitSpan, moveSpan, tidySpans, cameraGainAt, regionMusicGain, type Span, type Zoom, DEFAULT_ZOOM, MAX_ZOOM_EASE, newZoom, zoomAt, zoomLabel, describeZooms, OPENINGS, DEFAULT_OPENING, type OpeningKind, orderClipsBy, clipOrderReport, recordingKey, type ClipOrderBy } from "@/lib/tools/video/project";
+import { DEFAULT_EXPORT, NEUTRAL_GRADE, NEUTRAL_TRANSFORM, TITLE_ALIGNS, TITLE_FAMILIES, TITLE_FONTS, TITLE_POSITIONS, TITLE_SHADOWS, TITLE_WEIGHTS, TRANSITIONS, addTransitionAt, appendMusic, applyAudioTo, applyGradeTo, applyTransitionToAll, clipAt, crossfades, dbToGain, effectiveMusicEnd, estimateExport, exportRange, fmtTime, musicGainAt, musicLength, newId, newProject, newTitle, orderRecordings, placeClips, planExport, removeRange, reorderMusic, setTransition, splitClip, timelineDuration, titleLanes, transitionAt, transitionWindows, CLIP_SPEEDS, canMergeWithNext, clipLength, clipSpeed, groupOf, sourceTimeAt, mergeWithNext, moveClip, unjoin, updateClip, visibleCuts, type Clip, type MediaRef, type MusicTrack, type Project, type ProxyHeight, type Title, type TitleFont, isFileLutKind, FILE_LUT_KINDS, type FileLutKind, type LutKind, type MathLutKind, type TitleAlign, type TitlePosition, type TitleShadow, type Transition, type TransitionKind, type ExportTags, type IntroSettings, type IntroCard, DEFAULT_CARD, cardSettings, hasCard, reorderClip, parseTime, type SteadyLights, STEADY_FRAMES, clampMusicStart, musicUnused, musicBetween, type FillOrder, type FillSettings, type SongPrefs, describeWhere, nameSome, whereSummary, type MediaWhere, exportFingerprint, SOUND_MODES, SOUND_LABELS, soundLevels, applySoundLevels, soundState, type SoundMode, type SoundLevels, FRAMES, FRAME_LABELS, MAX_REFRAME_ZOOM, MIN_CLIP_SPEED, MAX_CLIP_SPEED, type Frame, type Layout, LAYOUT_BACKGROUNDS, type LayoutBackground, type ReframeKey, type SoundRegion, type RegionPreset, REGION_PRESETS, MIN_REGION_SECONDS, MAX_REGION_RAMP, regionPreset, newRegion, clampSpan, fitSpan, moveSpan, tidySpans, cameraGainAt, regionMusicGain, type Span, type Zoom, DEFAULT_ZOOM, MAX_ZOOM_EASE, newZoom, zoomAt, zoomLabel, describeZooms, OPENINGS, DEFAULT_OPENING, type OpeningKind, orderClipsBy, clipOrderReport, recordingKey, type ClipOrderBy } from "@/lib/tools/video/project";
 import { readRecordedAt } from "@/lib/tools/video/recorded-at";
 import { gainToReach, YOUTUBE_LUFS, type Loudness } from "@/lib/tools/video/loudness";
 import { drawTransition } from "@/lib/tools/video/transitions";
@@ -72,6 +72,8 @@ const LAYOUT_CHOICES: { id: string; label: string; layout: Layout | null }[] = [
   { id: "stack-bottom", label: "Whole picture below the window", layout: { kind: "stack", wideAt: "bottom" } },
 ];
 const layoutChoice = (l: Layout | null | undefined) => (!l || l.kind === "fill" ? "fill" : l.kind === "fit" ? (l.background === "blur" || !l.background ? "fit-blur" : "fit-black") : l.wideAt === "bottom" ? "stack-bottom" : "stack-top");
+/** The five bar styles a short's zoomed-out (letterboxed) frame can wear, named for the Shorts-tab Framing picker. */
+const BAR_LABELS: Record<LayoutBackground, string> = { blur: "Blurred copy", edge: "Edge stretch", mirror: "Mirror", black: "Black", colour: "Colour" };
 const DEFAULT_PREVIEW_HEIGHT: ProxyHeight = 0;
 const fmtDb = (v: number) => (v <= -60 ? "off" : `${v > 0 ? "+" : ""}${v} dB`);
 const describeLoudness = (r: Loudness) => (r.integrated === null ? "silent" : `${r.integrated.toFixed(1)} LUFS · peaks ${r.peakDb.toFixed(1)} dBFS`);
@@ -150,6 +152,7 @@ const SHORTCUTS: [string, string][] = [
   ["Q / W", "Trim the clip under the playhead to start or end here"],
   ["C", "Split the clip at the playhead"],
   ["X", "Cut out a stretch: press at its start, again at its end — removes it (across clips) and closes the gap"],
+  ["A", "Grab a stretch into the intro: press at its start, again at its end (pause or seek takes the default length)"],
   ["J", "Merge or join the selected clip with the next (⇧J unjoins it from the previous)"],
   ["[ / ]", "Move the selected clip earlier or later"],
   ["I / O", "Short mode: start or end the short at the playhead (a new short when there is none)"],
@@ -339,6 +342,10 @@ export function VideoEditorWidget() {
   const [playhead, setPlayhead] = useState(0);
   /** X arms a removal at this timeline time; a second X removes everything between it and the playhead. Null when unarmed. */
   const [cutStart, setCutStart] = useState<number | null>(null);
+  /** A arms an intro-scene grab at this timeline time; a second A takes the span to the playhead, while a pause or a seek takes the default length. Null when unarmed. */
+  const [grabStart, setGrabStart] = useState<number | null>(null);
+  // Filled by an effect once the grab closures exist (they need the intro helpers defined later); the key handler, stepTo and the scrub read it, so it must exist this early.
+  const grabActionsRef = useRef<{ grab: () => void; cancel: () => boolean; settle: () => boolean }>({ grab: () => {}, cancel: () => false, settle: () => false });
   const [playing, setPlaying] = useState(false);
   const [zoom, setZoom] = useState(1);
   const zoomRef = useRef(1);
@@ -809,6 +816,13 @@ export function VideoEditorWidget() {
   const setTags = (patch: Partial<ExportTags>) => setProject((p) => ({ ...p, export: { ...p.export, tags: { ...p.export.tags, ...patch } } }));
   const setShorts = (fn: (list: Short[]) => Short[]) => setProject((p) => ({ ...p, shorts: fn(p.shorts ?? []) }));
   const updateShort = (id: string, patch: Partial<Short>) => setShorts((l) => l.map((x) => (x.id === id ? clampShort({ ...x, ...patch }, durationRef.current) : x)));
+  // The active short's own framing: `null` clears it back to the project default; a patch builds a fit layout (the zoomed-out, bar-able kind).
+  const setShortLayout = (patch: Partial<Layout> | null) => {
+    if (!activeShort) return;
+    if (patch === null) return updateShort(activeShort.id, { layout: null });
+    const base: Layout = activeShort.layout ?? { kind: "fit", scale: 1, background: "blur" };
+    updateShort(activeShort.id, { layout: { ...base, kind: "fit", ...patch } });
+  };
   /** A new short, in Short mode, selected: from the playhead for the default length unless both ends are given. */
   const addShortAt = (from: number, to?: number, name?: string): Short => {
     const made = clampShort({ ...newShort(from, to ?? from + DEFAULT_SHORT_SECONDS, (projectRef.current?.shorts?.length ?? 0) + 1, name), music: musicForNewShort(projectRef.current?.shorts ?? [], projectRef.current?.media ?? {}) }, durationRef.current);
@@ -1413,6 +1427,7 @@ export function VideoEditorWidget() {
   }, []);
   /** Park the playhead at an exact time (paused), e.g. one frame on. */
   const stepTo = useCallback((t: number) => {
+    grabActionsRef.current.settle();
     setPlaying(false);
     setPlayhead(Math.max(0, Math.min(durationRef.current, t)));
     setSeekToken((x) => x + 1);
@@ -1737,6 +1752,7 @@ export function VideoEditorWidget() {
           setSelectedZoom(null);
           setSelectedLabel(null);
           trimActionsRef.current.cancelCut();
+          grabActionsRef.current.cancel();
         }
         else if (e.key === "m" || e.key === "M") setPreviewMuted((m) => !m);
         else if (e.key === "s" || e.key === "S") void saveFrame(e.altKey ? "png" : e.shiftKey ? "jpeg" : "thumb");
@@ -1745,6 +1761,7 @@ export function VideoEditorWidget() {
         else if (e.key === "w" || e.key === "W") { if (!e.repeat) trimActionsRef.current.trimEndHere(); }
         else if (e.key === "c" || e.key === "C") { if (!e.repeat) trimActionsRef.current.splitHere(); }
         else if (e.key === "x" || e.key === "X") { if (!e.repeat) trimActionsRef.current.cutHere(); }
+        else if (e.key === "a" || e.key === "A") { if (!e.repeat) grabActionsRef.current.grab(); }
         else if (e.key === "j" || e.key === "J") { if (!e.repeat) (e.shiftKey ? trimActionsRef.current.unjoinSelected : trimActionsRef.current.mergeSelected)(); }
         else if (e.key === "[" || e.key === "]") { if (!e.repeat) trimActionsRef.current.moveSelected(e.key === "[" ? -1 : 1); }
         else if (e.key === "l" || e.key === "L") { if (!e.repeat) setLoop((l) => !l); }
@@ -2389,8 +2406,9 @@ export function VideoEditorWidget() {
           const composeFrame = pictureView ? "source" : previewFrame;
           // The zoom on the timeline here — none while its area is being picked, so the whole picture shows under the box.
           const punch = pickingZoom ? null : zoomAt(project.zooms, playhead);
-          const frameKey = `${w}x${h}:${composeFrame ?? "source"}:${layoutChoice(project.layout)}`;
-          if (!graderRef.current || graderRef.current.key !== frameKey) graderRef.current = { key: frameKey, composer: new FrameComposer(w, h, composeFrame, project.layout) };
+          // The layout is the active view's — a short carries its own framing, so the preview shows it as the export will.
+          const frameKey = `${w}x${h}:${composeFrame ?? "source"}:${JSON.stringify(drawnView.layout ?? null)}`;
+          if (!graderRef.current || graderRef.current.key !== frameKey) graderRef.current = { key: frameKey, composer: new FrameComposer(w, h, composeFrame, drawnView.layout) };
           const grader = graderRef.current.composer;
           grader.setCustomLut(customLut);
           if (fileLuts) for (const [k, l] of Object.entries(fileLuts)) if (l) grader.provideLut(k as LutKind, l);
@@ -3171,6 +3189,80 @@ export function VideoEditorWidget() {
   };
   const atIntroEnd = introReg ? introReg.end : 0;
   const canUseMoment = mainClips(placed).length > 0 && playhead >= atIntroEnd - 1e-3;
+  // Lift one scene of `seconds` from the frame at timeline time `at` into the intro (riding the playhead along, never pausing).
+  const liftScene = (at: number, seconds: number, note: string) => {
+    const clips = addSceneAt(project, at, seconds);
+    if (!clips) {
+      setGrabStart(null);
+      setError("Move the playhead into the main video (past the intro) to lift a scene from there.");
+      return;
+    }
+    const oldIntroEnd = introLength(project.clips);
+    const delta = introLength(clips) - oldIntroEnd;
+    setProject((p) => shiftAfterIntro({ ...p, clips }, delta));
+    keepFootageUnderPlayhead(oldIntroEnd, delta);
+    setGrabStart(null);
+    const n = introRegion(placeClips(clips))?.scenes.length ?? 0;
+    setStatus(`Scene ${n} added from ${fmtTime(at)} (${fmtTime(seconds)})${note}${playing ? " — playback keeps going" : ""}. Swap, reorder or retime it below.`);
+  };
+  // A: arm an intro grab at the playhead, then (a second A) take the span from there to the playhead as one scene — the
+  // scene lifts from a single clip, so a span that runs past the clip's end stops there. The intro belongs to the landscape edit.
+  const grabScene = () => {
+    if (shortMode) return;
+    const introEnd = introLength(project.clips);
+    const t = Math.max(0, Math.min(durationRef.current, playheadRef.current));
+    if (grabStart == null) {
+      if (!mainClips(placeClips(project.clips)).length) {
+        setError("Add recordings first — the intro is cut from them.");
+        return;
+      }
+      if (t < introEnd - 1e-3) {
+        setError("Move the playhead into the main video (past the intro) to arm an intro grab there.");
+        return;
+      }
+      setGrabStart(t);
+      setStatus(`Intro grab armed at ${fmtTime(t)} — press A at its end, or pause / move to take ${fmtTime(sceneSecondsFor(project))}. Esc cancels.`);
+      return;
+    }
+    const a = Math.min(grabStart, t), b = Math.max(grabStart, t);
+    const under = mainClips(placeClips(project.clips)).find((c) => a >= c.start && a < c.end);
+    if (!under) {
+      setGrabStart(null);
+      setError("The grab start was not over the main video.");
+      return;
+    }
+    const end = Math.min(b, under.end);
+    const style = introStyle(project.intro.style);
+    liftScene(a, Math.max(minSceneSeconds(style), end - a), end < b - 1e-3 ? " — trimmed to the clip's end" : "");
+  };
+  // A pause or a seek while a grab is armed finishes it at the default scene length instead of waiting for the end key.
+  const settleGrab = () => {
+    if (grabStart == null) return false;
+    liftScene(grabStart, sceneSecondsFor(project), "");
+    return true;
+  };
+  const cancelGrab = () => {
+    if (grabStart == null) return false;
+    setGrabStart(null);
+    setStatus("Intro grab cancelled");
+    return true;
+  };
+  // The key handler, stepTo and the scrub read these through the ref so they always see fresh state (the key-handler
+  // effect does not depend on grabStart). Rebuilt every render, like trimActions.
+  useEffect(() => {
+    grabActionsRef.current = { grab: grabScene, cancel: cancelGrab, settle: settleGrab };
+  });
+  // Pausing (space, or playback reaching the end) settles an armed grab; deferred so the setState is not synchronous in the effect.
+  useEffect(() => {
+    if (playing) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (active) grabActionsRef.current.settle();
+    });
+    return () => {
+      active = false;
+    };
+  }, [playing]);
   // Drop the dragged scene where the indicator shows; dropping on the title card sends it to the end.
   const dropScene = () => {
     const d = sceneDrag;
@@ -4445,6 +4537,7 @@ export function VideoEditorWidget() {
   };
   const onTimelinePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
+    grabActionsRef.current.settle();
     const el = e.currentTarget;
     el.setPointerCapture(e.pointerId);
     scrubRef.current = { pointerId: e.pointerId };
@@ -4830,6 +4923,9 @@ export function VideoEditorWidget() {
   // The lanes share the panel's height by flex: the video lane three parts, each title row and music lane one, with
   // floors so a short panel still shows every lane; nothing scrolls vertically.
   const laneVideo = { flex: "3 1 0px", minHeight: 28 } as const;
+  // The Intro lane tops the timeline whenever an intro exists (landscape only): it lays out the intro's scenes and card.
+  const showIntroLane = !shortMode && !!introReg;
+  const laneIntro = { flex: "1 1 0px", minHeight: 20 } as const;
   const laneTitles = { flex: `${titleLaneOf.count} 1 0px`, minHeight: Math.max(0, titleLaneOf.count * 20 - 2) } as const;
   const laneMusic = { flex: "1 1 0px", minHeight: 18 } as const;
   /** Short mode: the three landscape lanes give way to one lane with the shorts' own songs, tall enough for a waveform. */
@@ -4842,7 +4938,7 @@ export function VideoEditorWidget() {
   const laneRegions = { flex: "1 1 0px", minHeight: 20 } as const;
   // The smallest the timeline pane may be: every lane at its floor plus the header, the hint line and padding. The rows
   // split holds it as a hard floor, so a notice or a result card above the rows squeezes the preview, never the lanes.
-  const timelineFloor = 216 + 20 * titleLaneOf.count + (showShortsLane ? 26 : 0) + (showSoundLane ? 48 : 0) - (shortMode ? 32 : 0);
+  const timelineFloor = 216 + 20 * titleLaneOf.count + (showIntroLane ? 24 : 0) + (showShortsLane ? 26 : 0) + (showSoundLane ? 48 : 0) - (shortMode ? 32 : 0);
   const timelinePanel = (
       <div className="panel flex h-full min-h-0 flex-col select-none overflow-hidden p-2" data-timeline>
         <div className="mb-1.5 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1">
@@ -4862,6 +4958,7 @@ export function VideoEditorWidget() {
         <div className="flex min-h-0 flex-1" data-timeline-lanes>
           <div className="flex min-h-0 w-14 shrink-0 flex-col overflow-hidden pr-1.5 text-right text-[10.5px] leading-none text-faint select-none" style={{ paddingBottom: scrollbarH }} aria-hidden>
             <div className="h-5 shrink-0" />
+            {showIntroLane && <div className="mt-1 flex items-center justify-end" style={laneIntro} title="The intro: its scenes and title card at the head of the timeline">Intro</div>}
             <div className="mt-1 flex items-center justify-end" style={laneVideo}>Video</div>
             {showShortsLane && <div className="mt-1 flex items-center justify-end" style={laneShorts}>Shorts</div>}
             <div className="mt-1 flex items-center justify-end" style={laneTitles}>Titles</div>
@@ -4888,6 +4985,36 @@ export function VideoEditorWidget() {
                 <span key={t} className="pointer-events-none absolute bottom-0 h-1.5 w-px bg-accent/70" style={{ left: t * pxPerSec }} data-beat-tick={t} />
               ))}
             </div>
+            {/* intro lane — the intro's scenes and card, at the head of the timeline (landscape, when an intro exists) */}
+            {showIntroLane && introReg && (
+              <div className="relative mt-1" style={laneIntro} data-intro-lane>
+                {introReg.scenes.map((c, i) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => { setTab("intro"); stepTo((c.start + c.end) / 2); }}
+                    className="absolute top-0 flex h-full items-center justify-center overflow-hidden rounded-[3px] border border-[#8b5cf6]/60 bg-[#8b5cf6]/25 px-1 text-[10px] leading-none text-ink hover:bg-[#8b5cf6]/40"
+                    style={{ left: c.start * pxPerSec, width: Math.max(3, (c.end - c.start) * pxPerSec) }}
+                    title={`Intro scene ${i + 1} · ${fmtTime(c.end - c.start)} — click to open it in the Intro tab`}
+                    data-intro-scene={c.id}
+                  >
+                    {i + 1}
+                  </button>
+                ))}
+                {introReg.card && (
+                  <button
+                    type="button"
+                    onClick={() => setTab("intro")}
+                    className="absolute top-0 flex h-full items-center justify-center overflow-hidden rounded-[3px] border border-dashed border-[#8b5cf6]/60 bg-[#8b5cf6]/10 px-1 text-[10px] leading-none text-muted hover:bg-[#8b5cf6]/25"
+                    style={{ left: introReg.card.start * pxPerSec, width: Math.max(3, (introReg.card.end - introReg.card.start) * pxPerSec) }}
+                    title="The title card that ends the intro — click to open the Intro tab"
+                    data-intro-card
+                  >
+                    Card
+                  </button>
+                )}
+              </div>
+            )}
             {/* video lane */}
             <div className="relative mt-1" style={laneVideo} data-video-lane>
               {regionTints("camera")}
@@ -5184,6 +5311,11 @@ export function VideoEditorWidget() {
               <span ref={hoverLabelRef} data-hover-label className="absolute top-0 left-1 rounded-[3px] bg-black/75 px-1 font-mono text-[10px] leading-4 text-white tabular" />
             </div>
             <div ref={dropLineRef} className="pointer-events-none absolute top-5 bottom-0 z-10 w-0.5 bg-accent" style={{ display: "none" }} data-drop-line />
+            {grabStart != null && (
+              <div className="pointer-events-none absolute top-5 bottom-0 z-10 border-x border-[#8b5cf6] bg-[#8b5cf6]/20" style={{ left: Math.min(grabStart, playhead) * pxPerSec, width: Math.abs(playhead - grabStart) * pxPerSec }} data-grab-range>
+                <span className="absolute top-0.5 left-1 whitespace-nowrap rounded-[3px] bg-[#8b5cf6] px-1 text-[10px] leading-4 text-white">scene +{fmtTime(Math.abs(playhead - grabStart))}</span>
+              </div>
+            )}
             {cutStart != null && (
               <div className="pointer-events-none absolute top-5 bottom-0 z-10 border-x border-[#e5484d] bg-[#e5484d]/20" style={{ left: Math.min(cutStart, playhead) * pxPerSec, width: Math.abs(playhead - cutStart) * pxPerSec }} data-cut-range>
                 <span className="absolute top-0.5 left-1 whitespace-nowrap rounded-[3px] bg-[#e5484d] px-1 text-[10px] leading-4 text-white">cut −{fmtTime(Math.abs(playhead - cutStart))}</span>
@@ -5948,6 +6080,16 @@ export function VideoEditorWidget() {
                   >
                     + Use this moment
                   </button>
+                  <button
+                    type="button"
+                    onClick={grabScene}
+                    disabled={!canUseMoment && grabStart == null}
+                    className={cn(GHOST, grabStart != null && "border-[#8b5cf6] text-[#8b5cf6] hover:text-[#8b5cf6]")}
+                    data-grab-scene
+                    title="Grab a stretch into the intro while watching: press once where it starts, again where it ends (or pause/seek to take the default length). A span that runs past the clip's end stops there. Esc cancels. (A)"
+                  >
+                    {grabStart != null ? "End grab & add" : "Grab a stretch"} <Key k="A" />
+                  </button>
                   {introReg && (
                     <>
                       <button type="button" onClick={previewIntro} className={GHOST} data-preview-intro>
@@ -5987,9 +6129,10 @@ export function VideoEditorWidget() {
                 {!introReg && (
                   <p className="text-muted">
                     A cold open: a few of the video’s liveliest moments cut together in a look, ending on a title card, before the
-                    video proper starts. Two easy ways to build one — press <span className="text-ink">Make an intro</span> for an
-                    automatic starter, or just play the video and tap <span className="text-ink">+ Use this moment</span> at each shot
-                    you want. Then swap scenes, reorder them, retime them or change the look.
+                    video proper starts. Three easy ways to build one — press <span className="text-ink">Make an intro</span> for an
+                    automatic starter; play the video and tap <span className="text-ink">+ Use this moment</span> at each shot you want;
+                    or press <span className="text-ink">A</span> where a good stretch starts and again where it ends to grab exactly that span
+                    (pause or seek instead of the second tap to take the default length). Then swap scenes, reorder them, retime them or change the look.
                   </p>
                 )}
                 <div className="grid grid-cols-2 gap-2 text-[12px] text-muted">
@@ -7365,6 +7508,36 @@ export function VideoEditorWidget() {
                 onCutToBeats={cutShortToBeats}
                 onPunchIns={punchShort}
                 onSlowHalf={slowShort}
+                framing={shortMode && activeShort ? (
+                  <div className="space-y-1.5 rounded-[var(--radius-sm)] border border-edge p-2 text-[12px]" data-short-framing data-framing-bars={activeShort.layout?.background ?? "none"}>
+                    <div className="flex items-center gap-2">
+                      <span className="readout">Framing</span>
+                      <span className="text-faint">{activeShort.layout ? "this short" : "project default"}</span>
+                      {activeShort.layout && (
+                        <button type="button" onClick={() => setShortLayout(null)} className={cn(GHOST, "ml-auto h-6 px-1.5 text-[11px]")} title="Use the project's default framing for this short" data-framing-reset>
+                          Reset
+                        </button>
+                      )}
+                    </div>
+                    <label className="flex items-center gap-2 text-muted">
+                      <span className="w-10 shrink-0">Zoom</span>
+                      <input type="range" min={1} max={4} step={0.1} value={activeShort.layout?.scale ?? 1} onChange={(e) => setShortLayout({ scale: Number(e.target.value) })} className={cn(RANGE, "flex-1")} aria-label="Short zoom" data-short-zoom />
+                    </label>
+                    <div className="flex items-center justify-between text-[10.5px] text-faint"><span>Whole landscape · bars</span><span>Fills the frame</span></div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-muted">Bars</span>
+                      {LAYOUT_BACKGROUNDS.map((b) => (
+                        <button key={b} type="button" onClick={() => setShortLayout({ background: b })} className={cn(GHOST, "h-7 px-2 text-[11.5px]", !!activeShort.layout && (activeShort.layout.background ?? "blur") === b && "border-accent text-accent")} data-bars={b}>
+                          {BAR_LABELS[b]}
+                        </button>
+                      ))}
+                      {activeShort.layout?.background === "colour" && (
+                        <input type="color" value={activeShort.layout.colour ?? "#000000"} onChange={(e) => setShortLayout({ colour: e.target.value })} className="h-7 w-9 rounded border border-edge bg-transparent p-0.5" aria-label="Bar colour" data-bars-colour />
+                      )}
+                    </div>
+                    <p className="text-faint">Zoom out to show the whole landscape with styled top and bottom bars; zoom in to fill the vertical frame. Edge stretch and Mirror keep a road drive looking right in the bars; the bar style shows only while there are bars.</p>
+                  </div>
+                ) : null}
               />
             )}
             {tab === "export" && (

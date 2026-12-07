@@ -581,6 +581,8 @@ export class FrameComposer {
       ctx.fillStyle = backdrop;
       ctx.fillRect(0, 0, w, h);
     } else ctx.clearRect(0, 0, w, h);
+    // A "bar" pane draws from the whole picture, so keep that canvas once it is rendered (framePanes puts it before the bars).
+    let wholeCanvas: OffscreenCanvas | null = null;
     for (const pane of panes) {
       const pw = even(pane.w), ph = even(pane.h);
       if (pane.source === "window") {
@@ -597,11 +599,26 @@ export class FrameComposer {
             ctx.fillRect(pane.x, pane.y, pane.w, pane.h);
           }
         } else ctx.drawImage(g.canvas, pane.x, pane.y, pane.w, pane.h);
-      } else {
+      } else if (pane.source === "whole") {
         // The whole picture, as the clip's own transform leaves it, in a pane of its shape.
         const g = this.graderFor(pw, ph);
         g.draw(src, grade, clip.transform, srcW, srcH);
+        wholeCanvas = g.canvas;
         ctx.drawImage(g.canvas, pane.x, pane.y, pane.w, pane.h);
+      } else if (pane.from && wholeCanvas) {
+        // A road-friendly bar: a sliver of the whole picture's edge stretched into the empty space, or the picture
+        // reflected across the edge — so a letterboxed landscape never shows a dead gap above or below.
+        const sh = Math.max(1, Math.round(pane.from.h * wholeCanvas.height));
+        const sy = Math.min(wholeCanvas.height - sh, Math.max(0, Math.round(pane.from.y * wholeCanvas.height)));
+        if (pane.mode === "mirror") {
+          ctx.save();
+          ctx.translate(pane.x, pane.y + pane.h);
+          ctx.scale(1, -1);
+          ctx.drawImage(wholeCanvas, 0, sy, wholeCanvas.width, sh, 0, 0, pane.w, pane.h);
+          ctx.restore();
+        } else {
+          ctx.drawImage(wholeCanvas, 0, sy, wholeCanvas.width, sh, pane.x, pane.y, pane.w, pane.h);
+        }
       }
     }
     ctx.restore();

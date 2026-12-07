@@ -89,10 +89,12 @@ export const MAX_REFRAME_ZOOM = 4;
  */
 export type LayoutKind = "fill" | "fit" | "stack";
 export const LAYOUT_KINDS: LayoutKind[] = ["fill", "fit", "stack"];
-export type LayoutBackground = "blur" | "black" | "colour";
+export type LayoutBackground = "blur" | "black" | "colour" | "edge" | "mirror";
+/** The empty top/bottom bars a fitted (zoomed-out) frame leaves, as styles suited to landscape road footage. */
+export const LAYOUT_BACKGROUNDS: LayoutBackground[] = ["blur", "edge", "mirror", "black", "colour"];
 export interface Layout {
   kind: LayoutKind;
-  /** Behind a fitted picture: the window blurred and dimmed, black, or `colour`. */
+  /** Behind or around a fitted picture: the window blurred and dimmed, black, a `colour`, the picture's own edges stretched, or the picture reflected. */
   background?: LayoutBackground;
   colour?: string;
   /** Fit: where the picture sits, 0 at the top, 1 at the bottom, 0.5 centred. */
@@ -102,9 +104,25 @@ export interface Layout {
   /** Blur radius as a fraction of the frame width, and how dark the blurred copy goes, 0–0.9. */
   blur?: number;
   dim?: number;
+  /** Fit: how far the whole picture is zoomed, 1 = the whole of it to the frame's width (largest bars), up to the scale that fills the frame (no bars). */
+  scale?: number;
 }
-export const DEFAULT_LAYOUT: Required<Layout> = { kind: "fill", background: "blur", colour: "#000000", position: 0.5, wideAt: "top", blur: 0.03, dim: 0.35 };
+export const DEFAULT_LAYOUT: Required<Layout> = { kind: "fill", background: "blur", colour: "#000000", position: 0.5, wideAt: "top", blur: 0.03, dim: 0.35, scale: 1 };
 export const layoutSettings = (l: Layout | null | undefined): Required<Layout> => ({ ...DEFAULT_LAYOUT, ...(l ?? {}) });
+/** A saved layout made whole: an unknown kind drops it, every field clamped to its range; unknown backgrounds fall away. */
+export function normalizeLayout(raw: unknown): Layout | null {
+  const l = raw as Partial<Layout> | null | undefined;
+  if (!l || typeof l !== "object" || !LAYOUT_KINDS.includes(l.kind as LayoutKind)) return null;
+  const out: Layout = { kind: l.kind as LayoutKind };
+  if (LAYOUT_BACKGROUNDS.includes(l.background as LayoutBackground)) out.background = l.background as LayoutBackground;
+  if (typeof l.colour === "string") out.colour = l.colour;
+  if (typeof l.position === "number" && Number.isFinite(l.position)) out.position = Math.min(1, Math.max(0, l.position));
+  if (l.wideAt === "top" || l.wideAt === "bottom") out.wideAt = l.wideAt;
+  if (typeof l.blur === "number" && Number.isFinite(l.blur)) out.blur = Math.min(0.2, Math.max(0, l.blur));
+  if (typeof l.dim === "number" && Number.isFinite(l.dim)) out.dim = Math.min(0.9, Math.max(0, l.dim));
+  if (typeof l.scale === "number" && Number.isFinite(l.scale)) out.scale = Math.min(8, Math.max(1, l.scale));
+  return out;
+}
 
 /**
  * The part of the frame a platform's own buttons and captions leave visible, as fractions of each edge: titles are
@@ -541,6 +559,11 @@ export interface Short {
    * heard from the landscape under its span, so nothing already exported changes.
    */
   music?: MusicTrack[];
+  /**
+   * How this short fills the vertical frame — its own zoom and bar style, independent of the other shorts and of the
+   * project default. Unset: the project's own layout. Set when the short's Framing in the Shorts tab is touched.
+   */
+  layout?: Layout | null;
 }
 export type EditorMode = "landscape" | "short";
 export const newShort = (from: number, to: number, index: number, name?: string): Short => ({ id: newId(), name: name ?? `Short ${index}`, from, to, loop: "off", targets: ["shorts", "reels"] });
@@ -559,6 +582,7 @@ export function normalizeShort(s: Partial<Short> | null | undefined): Short | nu
     ...(typeof s.cover === "number" && s.cover >= 0 ? { cover: s.cover } : {}),
     ...(s.exported && typeof s.exported === "object" && typeof s.exported.name === "string" ? { exported: { name: s.exported.name, bytes: Number(s.exported.bytes) || 0, at: Number(s.exported.at) || 0 } } : {}),
     ...(Array.isArray(s.music) ? { music: s.music.map((m) => normalizeMusicTrack(m)).filter((m): m is MusicTrack => !!m) } : {}),
+    ...((): { layout?: Layout } => { const lay = normalizeLayout(s.layout); return lay ? { layout: lay } : {}; })(),
   };
 }
 
@@ -1234,7 +1258,7 @@ export const OPENINGS: { kind: OpeningKind; name: string; hint: string; start: n
   { kind: "blinds", name: "Blinds", hint: "Venetian slits widen until the picture is whole.", start: 0.3 },
 ];
 export const OPENING_KINDS: OpeningKind[] = OPENINGS.map((o) => o.kind);
-export const DEFAULT_OPENING: Opening = { kind: "box", duration: 0.8 };
+export const DEFAULT_OPENING: Opening = { kind: "barn", duration: 0.8 };
 /** How much of the picture the reveal already shows at the first frame (so it never opens on black). */
 export const openingStart = (kind: OpeningKind): number => OPENINGS.find((o) => o.kind === kind)?.start ?? 0.4;
 
@@ -1641,7 +1665,7 @@ export const newId = () => Math.random().toString(36).slice(2, 10);
 
 export function newProject(name = "Untitled project"): Project {
   const now = Date.now();
-  return { version: 1, id: newId(), name, createdAt: now, updatedAt: now, media: {}, clips: [], music: [], titles: [], watermark: { media: null, corner: "br", size: 0.08, opacity: 0.85, margin: 0.03 }, export: { ...DEFAULT_EXPORT }, preview: { ...DEFAULT_PREVIEW }, transition: { ...DEFAULT_TRANSITION }, intro: { ...DEFAULT_INTRO, card: { ...DEFAULT_INTRO.card } }, sound: "music-video", proxies: {}, stops: null };
+  return { version: 1, id: newId(), name, createdAt: now, updatedAt: now, media: {}, clips: [], music: [], titles: [], watermark: { media: null, corner: "br", size: 0.08, opacity: 0.85, margin: 0.03 }, export: { ...DEFAULT_EXPORT }, preview: { ...DEFAULT_PREVIEW }, transition: { ...DEFAULT_TRANSITION }, intro: { ...DEFAULT_INTRO, card: { ...DEFAULT_INTRO.card } }, opening: { ...DEFAULT_OPENING }, sound: "music-video", proxies: {}, stops: null };
 }
 
 /* ---------------------------------------------------------- timeline */
@@ -2251,8 +2275,7 @@ export function deserialize(json: string): Project | null {
       return { ...base, ...(obscure ? { obscure: normalizeObscure(obscure) } : {}), ...(rest.speed !== undefined ? { speed: clipSpeed(rest) } : {}), ...(introRole && INTRO_ROLES.includes(introRole) ? { introRole } : {}), ...(typeof introSeconds === "number" && introSeconds > 0 ? { introSeconds } : {}), ...normalizeReframe(reframe) };
     });
     const frame: Frame = FRAMES.includes(p.export?.frame as Frame) ? (p.export.frame as Frame) : "source";
-    const rawLayout = p.layout as Partial<Layout> | null | undefined;
-    const layout: Layout | null = rawLayout && typeof rawLayout === "object" && LAYOUT_KINDS.includes(rawLayout.kind as LayoutKind) ? { ...rawLayout, kind: rawLayout.kind as LayoutKind } : null;
+    const layout: Layout | null = normalizeLayout(p.layout);
     const rawSafe = p.safeArea as Partial<SafeArea> | null | undefined;
     const safeArea: SafeArea | null = rawSafe && typeof rawSafe === "object" ? { top: safeFrac(rawSafe.top), bottom: safeFrac(rawSafe.bottom), left: safeFrac(rawSafe.left), right: safeFrac(rawSafe.right) } : null;
     const intro: IntroSettings = { ...DEFAULT_INTRO, ...(p.intro ?? {}), card: { ...DEFAULT_INTRO.card, ...(p.intro?.card ?? {}) } };
