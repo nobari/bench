@@ -257,7 +257,15 @@ export interface IntroSettings {
   keepAudio: boolean;
   /** The ending; missing means the look's own. */
   outro?: IntroOutro;
+  /** A speed multiplier on the scenes' playback, on top of the look's own (1 = the look alone; >1 faster, <1 slower). */
+  speed?: number;
+  /** An extra push into the intro scenes, on top of the look's (1 = none; >1 zooms in, <1 out). */
+  zoom?: number;
 }
+export const MIN_INTRO_SPEED = 0.25;
+export const MAX_INTRO_SPEED = 4;
+export const MIN_INTRO_ZOOM = 0.5;
+export const MAX_INTRO_ZOOM = 3;
 export const DEFAULT_INTRO: IntroSettings = { style: "cinematic", sceneSeconds: null, card: { ...DEFAULT_CARD }, keepAudio: false, outro: "look" };
 
 export const CLIP_SPEEDS = [0.25, 0.5, 0.75, 1, 1.1, 1.2, 1.25, 1.3, 1.4, 1.5, 1.6, 1.75, 1.8, 2, 3, 4, 8, 16] as const;
@@ -452,12 +460,15 @@ export const musicFreeSpans = (regions: SoundRegion[] | undefined, end: number):
 
 /**
  * A part of the video that pushes into a point of the picture: over the first `ease` seconds the frame closes in to
- * `zoom` times on the centre, holds, and opens out again over the last. Timeline seconds, like titles and sound
- * regions, so a zoom spans whatever footage is under it, cuts included; the centre is a fraction of the clip's
- * (cropped) picture, as the window keys have it. Zooms never overlap. A short cut from those seconds keeps them, the
- * push taken inside its own window.
+ * `zoom` times on the centre, holds, and opens out again over the last. **Tied to a clip**: `from`/`to` are seconds
+ * from that clip's start, so the zoom rides with the clip — add, remove, reorder clips or grow the intro and the zoom
+ * stays on its own footage. The centre is a fraction of the clip's (cropped) picture, as the window keys have it. Zooms
+ * never overlap. `resolveZooms` turns them into absolute timeline spans for playback, the lane and export; `anchorZooms`
+ * does the reverse when one is drawn or dragged. A short cut from those seconds keeps them.
  */
 export interface Zoom extends Span {
+  /** The clip this zoom belongs to; `from`/`to` are seconds from that clip's start. */
+  clip: string;
   name?: string;
   /** How far in, 1–MAX_REFRAME_ZOOM. */
   zoom: number;
@@ -469,14 +480,16 @@ export interface Zoom extends Span {
 export const DEFAULT_ZOOM = 1.5;
 export const DEFAULT_ZOOM_EASE = 0.6;
 export const MAX_ZOOM_EASE = 5;
-export const newZoom = (from: number, to: number, zoom = DEFAULT_ZOOM, cx = 0.5, cy = 0.5): Zoom => ({ id: newId(), from, to, zoom, cx, cy, ease: DEFAULT_ZOOM_EASE });
-/** A saved zoom made whole; one without a span is dropped. */
+/** A new zoom, as yet unanchored (clip ""); `anchorZooms` ties it to the clip under its absolute start. */
+export const newZoom = (from: number, to: number, zoom = DEFAULT_ZOOM, cx = 0.5, cy = 0.5): Zoom => ({ id: newId(), clip: "", from, to, zoom, cx, cy, ease: DEFAULT_ZOOM_EASE });
+/** A saved zoom made whole; one without a clip or a span is dropped. */
 export function normalizeZoom(raw: unknown): Zoom | null {
   const z = raw as Partial<Zoom> | null;
-  if (!z || typeof z !== "object" || typeof z.from !== "number" || typeof z.to !== "number" || !(z.to > z.from)) return null;
+  if (!z || typeof z !== "object" || typeof z.clip !== "string" || !z.clip || typeof z.from !== "number" || typeof z.to !== "number" || !(z.to > z.from)) return null;
   const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
   return {
     id: typeof z.id === "string" && z.id ? z.id : newId(),
+    clip: z.clip,
     ...(typeof z.name === "string" && z.name.trim() ? { name: z.name } : {}),
     from: Math.max(0, z.from),
     to: z.to,
@@ -487,6 +500,34 @@ export function normalizeZoom(raw: unknown): Zoom | null {
   };
 }
 export const zoomsBetween = (zooms: Zoom[] | undefined, from: number, to: number): Zoom[] => spansBetween(zooms, from, to);
+/** Clip-anchored zooms resolved to absolute timeline spans (clip.start + offset), clamped inside the clip; a zoom whose clip is gone drops. */
+export function resolveZooms(zooms: Zoom[] | undefined, placed: PlacedClip[]): Zoom[] {
+  if (!zooms?.length) return [];
+  const by = new Map(placed.map((c) => [c.id, c]));
+  const out: Zoom[] = [];
+  for (const z of zooms) {
+    const c = by.get(z.clip);
+    if (!c) continue;
+    const len = c.end - c.start;
+    const from = c.start + Math.max(0, Math.min(len, z.from));
+    const to = c.start + Math.max(0, Math.min(len, z.to));
+    if (to - from > 1e-3) out.push({ ...z, from, to });
+  }
+  return out;
+}
+/** Absolute-timeline zooms tied to the clip under each one's start, with `from`/`to` made clip-relative; one over no clip, or nothing left inside its clip, drops. */
+export function anchorZooms(zooms: Zoom[], placed: PlacedClip[]): Zoom[] {
+  const out: Zoom[] = [];
+  for (const z of zooms) {
+    const c = placed.find((p) => z.from >= p.start - 1e-6 && z.from < p.end - 1e-6);
+    if (!c) continue;
+    const from = Math.max(0, z.from - c.start);
+    const to = Math.min(c.end - c.start, z.to - c.start);
+    if (to - from <= 1e-3) continue;
+    out.push({ ...z, clip: c.id, from, to });
+  }
+  return out;
+}
 /** How far into the picture the frame is pushed at an instant and where: a factor over 1 and a centre in picture fractions. */
 export interface Punch {
   zoom: number;
@@ -2085,6 +2126,7 @@ export function mergeAdjacentSpans(spans: ExportSpan[]): ExportSpan[] {
 export function planExport(p: Project): ExportSpan[] {
   const spans: ExportSpan[] = [];
   const placed = placeClips(p.clips);
+  const rzoom = resolveZooms(p.zooms, placed);
   const windows = transitionWindows(placed, p.media);
   const first = p.media[placed[0]?.media ?? ""];
   const sameCodec = (m: MediaRef | undefined) => !!m?.codec && m.codec.startsWith(p.export.codec);
@@ -2116,7 +2158,7 @@ export function planExport(p: Project): ExportSpan[] {
     const cuts: [number, number, string][] = [
       ...overlays.map((t) => [Math.max(c.start, t.start), Math.min(c.end, t.start + t.duration), "title"] as [number, number, string]),
       ...windows.filter((w) => w.start < c.end && w.end > c.start).map((w) => [Math.max(c.start, w.start), Math.min(c.end, w.end), "transition"] as [number, number, string]),
-      ...(p.zooms ?? []).filter((z) => z.from < c.end && z.to > c.start && z.zoom > 1).map((z) => [Math.max(c.start, z.from), Math.min(c.end, z.to), "zoom"] as [number, number, string]),
+      ...rzoom.filter((z) => z.from < c.end && z.to > c.start && z.zoom > 1).map((z) => [Math.max(c.start, z.from), Math.min(c.end, z.to), "zoom"] as [number, number, string]),
       ...(p.labels ?? []).filter((l) => l.start < c.end && l.start + l.duration > c.start).map((l) => [Math.max(c.start, l.start), Math.min(c.end, l.start + l.duration), "label"] as [number, number, string]),
     ].sort((a, b) => a[0] - b[0]);
     for (const [ts, te, why] of cuts) {
@@ -2282,6 +2324,10 @@ export function deserialize(json: string): Project | null {
     const stops: StopScan | null = p.stops && typeof p.stops === "object" && p.stops.runs && typeof p.stops.runs === "object" ? { ...p.stops, minSeconds: p.stops.minSeconds > 0 ? p.stops.minSeconds : 2, margin: p.stops.margin >= 0 ? p.stops.margin : 0.5 } : null;
     if (typeof intro.sceneSeconds !== "number" || !(intro.sceneSeconds > 0)) intro.sceneSeconds = null;
     if (!INTRO_OUTROS.includes(intro.outro as IntroOutro)) intro.outro = "look";
+    if (typeof intro.speed !== "number" || !(intro.speed > 0)) delete intro.speed;
+    else intro.speed = Math.min(MAX_INTRO_SPEED, Math.max(MIN_INTRO_SPEED, intro.speed));
+    if (typeof intro.zoom !== "number" || !(intro.zoom > 0)) delete intro.zoom;
+    else intro.zoom = Math.min(MAX_INTRO_ZOOM, Math.max(MIN_INTRO_ZOOM, intro.zoom));
     const sound: SoundMode = SOUND_MODES.includes(p.sound as SoundMode) ? (p.sound as SoundMode) : "footage";
     // Before 1.91.0 a short had no music of its own and heard the landscape's under its span; such a short takes a copy
     // of that, so it sounds as it did, and from then on its music is its own.
@@ -2296,7 +2342,25 @@ export function deserialize(json: string): Project | null {
     const songs = p.songs && typeof p.songs === "object" ? Object.fromEntries(Object.entries(p.songs).map(([id, s]) => [id, normalizeSongPrefs(s)])) : undefined;
     const fill = p.fill && typeof p.fill === "object" ? normalizeFill(p.fill) : undefined;
     const regions = Array.isArray(p.regions) ? tidySpans(p.regions.map((r) => normalizeRegion(r)).filter((r): r is SoundRegion => !!r)) : undefined;
-    const zooms = Array.isArray(p.zooms) ? tidySpans(p.zooms.map((z) => normalizeZoom(z)).filter((z): z is Zoom => !!z)) : undefined;
+    // Zooms are tied to a clip (from/to relative to its start). A project saved before that carried timeline-time
+    // zooms; anchor each to the clip it sat over on load, so old projects keep their zooms on the same footage.
+    const zooms = (() => {
+      if (!Array.isArray(p.zooms)) return undefined;
+      const placedForZoom = placeClips(clips);
+      const list: Zoom[] = [];
+      for (const raw of p.zooms) {
+        const z = raw as Partial<Zoom> | null;
+        if (z && typeof z.clip === "string" && z.clip) {
+          const n = normalizeZoom(z);
+          if (n) list.push(n);
+        } else if (z && typeof z.from === "number" && typeof z.to === "number" && z.to > z.from) {
+          const anchored = anchorZooms([{ ...(z as Zoom), id: typeof z.id === "string" && z.id ? z.id : newId(), clip: "" }], placedForZoom);
+          const n = anchored[0] ? normalizeZoom(anchored[0]) : null;
+          if (n) list.push(n);
+        }
+      }
+      return list.length ? list : undefined;
+    })();
     const loaded: Project = { ...newProject(), ...p, clips, sound, layout, safeArea, shorts, mode, ...(songs ? { songs } : {}), ...(fill ? { fill } : {}), export: { ...DEFAULT_EXPORT, ...p.export, frame, tags: { ...DEFAULT_TAGS, ...(p.export?.tags ?? {}) } }, preview: { ...DEFAULT_PREVIEW, ...(p.preview ?? (Object.values(p.proxies ?? {}).some((x) => x?.ready) ? { proxyHeight: 1080 } : {})) }, transition, intro, stops, titles: (p.titles ?? []).map((t) => normalizeTitle(t)) };
     if (regions) loaded.regions = regions;
     else delete loaded.regions;

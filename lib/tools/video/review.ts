@@ -8,7 +8,7 @@
 
 import { introRegion } from "./intro";
 import { stopsOnTimeline } from "./stops";
-import { SOUND_LABELS, TRANSITIONS, clipSpeed, crossfades, effectiveMusicEnd, exportRange, fmtTime, hasCard, labelName, musicFreeSpans, placeClips, soundLevels, soundState, tidySpans, timelineDuration, visibleCuts, zoomLabel, type Project, type Title } from "./project";
+import { SOUND_LABELS, TRANSITIONS, clipSpeed, crossfades, effectiveMusicEnd, exportRange, fmtTime, hasCard, labelName, musicFreeSpans, placeClips, resolveZooms, soundLevels, soundState, tidySpans, timelineDuration, visibleCuts, zoomLabel, type Project, type Title } from "./project";
 import { regionLabel } from "./music-fill";
 import { YOUTUBE_LUFS } from "./loudness";
 import { YOUTUBE_AUDIO_KBPS, fmtGb, uploadLimits } from "./youtube";
@@ -144,7 +144,7 @@ export function reviewProject(p: Project, env: ReviewEnv): Review {
     story.push(item({ id: "speed", state: "look", title: `${plural(sped.length, "clip")} at another speed`, summary: `${[...bySpeed.entries()].map(([s, n]) => `${n} at ${s}×`).join(", ")}; the original sound ${[...bySpeed.keys()].some((s) => s > 4 || s < 0.25) ? "is off on the fastest or slowest ones" : "follows with its pitch shifted"}.`, action: { id: "tab:trim", label: "Speed" } }));
   }
   const stopsLeft = p.stops ? stopsOnTimeline(p.clips, p.stops).length : 0;
-  const zooms = tidySpans(p.zooms ?? [], duration);
+  const zooms = tidySpans(resolveZooms(p.zooms, placed), duration);
   if (zooms.length) story.push(item({ id: "zooms", state: "info", title: `${plural(zooms.length, "zoom")} into the picture`, summary: "Play each once more: the part it shows should be the point of the moment, and the push in and out should feel unhurried.", lines: zooms.map((z) => `${fmtTime(z.from)}–${fmtTime(z.to)} ${zoomLabel(z)}${z.name ? ` — ${z.name}` : ""}, ${z.ease.toFixed(1)} s in and out`), action: { id: "tab:transform", label: "Zooms" } }));
   story.push(item({ id: "stops", state: stopsLeft ? "look" : "info", title: p.stops ? (stopsLeft ? `${plural(stopsLeft, "stop")} still on the timeline` : "Stops scanned, none left") : "Stops not scanned", summary: p.stops ? (stopsLeft ? "Stretches where the picture stands still — a red light, a parked camera — are still in the cut; tick them in Trim and cut them out, or keep them if they are meant." : "Every stretch where the picture stood still was cut out, or none was found.") : "Scan for stops finds every stretch where the picture stands still so they can be cut out in one go.", action: { id: "scan-stops", label: p.stops ? "Stops" : "Scan for stops" } }));
   const intro = introRegion(placed);

@@ -24,14 +24,14 @@ import { TITLE_PRESETS, applyTitlePreset, copyTitlesToShorts } from "@/lib/tools
 import { beatPeriod, cutToBeats, nearestBeat, punchIns, slowStretch, timelineBeats } from "@/lib/tools/video/beat-tools";
 import { analyseBeats } from "@/lib/tools/video/beats";
 import { decodeMono } from "@/lib/tools/video/engine";
-import { DEFAULT_EXPORT, NEUTRAL_GRADE, NEUTRAL_TRANSFORM, TITLE_ALIGNS, TITLE_FAMILIES, TITLE_FONTS, TITLE_POSITIONS, TITLE_SHADOWS, TITLE_WEIGHTS, TRANSITIONS, addTransitionAt, appendMusic, applyAudioTo, applyGradeTo, applyTransitionToAll, clipAt, crossfades, dbToGain, effectiveMusicEnd, estimateExport, exportRange, fmtTime, musicGainAt, musicLength, newId, newProject, newTitle, orderRecordings, placeClips, planExport, removeRange, reorderMusic, setTransition, splitClip, timelineDuration, titleLanes, transitionAt, transitionWindows, CLIP_SPEEDS, canMergeWithNext, clipLength, clipSpeed, groupOf, sourceTimeAt, mergeWithNext, moveClip, unjoin, updateClip, visibleCuts, type Clip, type MediaRef, type MusicTrack, type Project, type ProxyHeight, type Title, type TitleFont, isFileLutKind, FILE_LUT_KINDS, type FileLutKind, type LutKind, type MathLutKind, type TitleAlign, type TitlePosition, type TitleShadow, type Transition, type TransitionKind, type ExportTags, type IntroSettings, type IntroCard, DEFAULT_CARD, cardSettings, hasCard, reorderClip, parseTime, type SteadyLights, STEADY_FRAMES, clampMusicStart, musicUnused, musicBetween, type FillOrder, type FillSettings, type SongPrefs, describeWhere, nameSome, whereSummary, type MediaWhere, exportFingerprint, SOUND_MODES, SOUND_LABELS, soundLevels, applySoundLevels, soundState, type SoundMode, type SoundLevels, FRAMES, FRAME_LABELS, MAX_REFRAME_ZOOM, MIN_CLIP_SPEED, MAX_CLIP_SPEED, type Frame, type Layout, LAYOUT_BACKGROUNDS, type LayoutBackground, type ReframeKey, type SoundRegion, type RegionPreset, REGION_PRESETS, MIN_REGION_SECONDS, MAX_REGION_RAMP, regionPreset, newRegion, clampSpan, fitSpan, moveSpan, tidySpans, cameraGainAt, regionMusicGain, type Span, type Zoom, DEFAULT_ZOOM, MAX_ZOOM_EASE, newZoom, zoomAt, zoomLabel, describeZooms, OPENINGS, DEFAULT_OPENING, type OpeningKind, orderClipsBy, clipOrderReport, recordingKey, type ClipOrderBy } from "@/lib/tools/video/project";
+import { DEFAULT_EXPORT, NEUTRAL_GRADE, NEUTRAL_TRANSFORM, TITLE_ALIGNS, TITLE_FAMILIES, TITLE_FONTS, TITLE_POSITIONS, TITLE_SHADOWS, TITLE_WEIGHTS, TRANSITIONS, addTransitionAt, appendMusic, applyAudioTo, applyGradeTo, applyTransitionToAll, clipAt, crossfades, dbToGain, effectiveMusicEnd, estimateExport, exportRange, fmtTime, musicGainAt, musicLength, newId, newProject, newTitle, orderRecordings, placeClips, planExport, removeRange, reorderMusic, setTransition, splitClip, timelineDuration, titleLanes, transitionAt, transitionWindows, CLIP_SPEEDS, canMergeWithNext, clipLength, clipSpeed, groupOf, sourceTimeAt, mergeWithNext, moveClip, unjoin, updateClip, visibleCuts, type Clip, type MediaRef, type MusicTrack, type Project, type ProxyHeight, type Title, type TitleFont, isFileLutKind, FILE_LUT_KINDS, type FileLutKind, type LutKind, type MathLutKind, type TitleAlign, type TitlePosition, type TitleShadow, type Transition, type TransitionKind, type ExportTags, type IntroSettings, type IntroCard, DEFAULT_CARD, cardSettings, hasCard, reorderClip, parseTime, type SteadyLights, STEADY_FRAMES, clampMusicStart, musicUnused, musicBetween, type FillOrder, type FillSettings, type SongPrefs, describeWhere, nameSome, whereSummary, type MediaWhere, exportFingerprint, SOUND_MODES, SOUND_LABELS, soundLevels, applySoundLevels, soundState, type SoundMode, type SoundLevels, FRAMES, FRAME_LABELS, MAX_REFRAME_ZOOM, MIN_CLIP_SPEED, MAX_CLIP_SPEED, type Frame, type Layout, LAYOUT_BACKGROUNDS, type LayoutBackground, type ReframeKey, type SoundRegion, type RegionPreset, REGION_PRESETS, MIN_REGION_SECONDS, MAX_REGION_RAMP, regionPreset, newRegion, clampSpan, fitSpan, moveSpan, tidySpans, cameraGainAt, regionMusicGain, type Span, type Zoom, DEFAULT_ZOOM, MAX_ZOOM_EASE, newZoom, zoomAt, resolveZooms, anchorZooms, zoomLabel, describeZooms, MIN_INTRO_SPEED, MAX_INTRO_SPEED, MIN_INTRO_ZOOM, MAX_INTRO_ZOOM, OPENINGS, DEFAULT_OPENING, type OpeningKind, orderClipsBy, clipOrderReport, recordingKey, type ClipOrderBy } from "@/lib/tools/video/project";
 import { readRecordedAt } from "@/lib/tools/video/recorded-at";
 import { gainToReach, YOUTUBE_LUFS, type Loudness } from "@/lib/tools/video/loudness";
 import { drawTransition } from "@/lib/tools/video/transitions";
 import { buildDlogLut, deriveLut, fetchOfficialLut, lutToCube, parseCube, type Lut3D } from "@/lib/tools/video/lut";
 import { fmtBytes, fmtDuration, fmtMs, type ExportProgress, type SpeedPriors, type StepProgress } from "@/lib/tools/video/progress";
 import { buildProxy, drawOverlays, encoderSupport, exportProject, fixLevel, FrameComposer, MAX_AUDIBLE_SPEED, measureFile, measureLoudness, MIN_AUDIBLE_SPEED, probe, probeKeyframes, renderFrame, renderSceneThumbs, scanMoments, scanMotion, Steadier, type ExportFault, type ExportManifest, type PartStore, type JoinInfo } from "@/lib/tools/video/engine";
-import { INTRO_STYLES, addSceneAt, buildIntro, describeIntro, drawIntroFx, hasIntro, introCandidates, introFrameAt, introLength, introRegion, introStyle, mainClips, moveScene, reorderScene, pickMoments, removeIntro, removeScene, restyleIntro, sceneSecondsFor, scoreMoments, setSceneSeconds, shiftAfterIntro, styledGrade, sceneFootage, minSceneSeconds, introBlendAt } from "@/lib/tools/video/intro";
+import { INTRO_STYLES, addSceneAt, buildIntro, describeIntro, drawIntroFx, hasIntro, introCandidates, introFrameAt, introLength, introRegion, introStyle, introStyleFor, mainClips, moveScene, reorderScene, pickMoments, removeIntro, removeScene, restyleIntro, sceneSecondsFor, scoreMoments, setSceneSeconds, shiftAfterIntro, styledGrade, sceneFootage, minSceneSeconds, introBlendAt } from "@/lib/tools/video/intro";
 import { ProjectStore, hasFileSystemAccess, AUTOSAVE_FILE, FRAMES_DIR, PROJECT_FILE, PROXY_DIR } from "@/lib/tools/video/store";
 import { cn } from "@/lib/utils";
 import { LookPicker } from "./video-look-picker";
@@ -792,7 +792,8 @@ export function VideoEditorWidget() {
   const framedPreview = framed(previewFrame);
   /** The whole-picture view: the clip's own picture with the frame's window drawn over it, to place by hand. */
   /* Zooms (Zoom in project.ts): the selected one and, while Pick the area is on and the playhead is inside it, the one whose box the preview shows over the whole picture. */
-  const zooms = project.zooms ?? [];
+  // Zooms are stored tied to their clip; resolve to absolute timeline spans for the lane, the preview punch and the Crop list.
+  const zooms = useMemo(() => resolveZooms(project.zooms, placed), [project.zooms, placed]);
   const currentZoom = selectedZoom ? zooms.find((z) => z.id === selectedZoom) : undefined;
   const pickingZoom = !shortMode && pickArea && currentZoom && playhead >= currentZoom.from - 1e-6 && playhead <= currentZoom.to + 1e-6 ? currentZoom : null;
   const pickingZoomRef = useRef(pickingZoom);
@@ -2405,7 +2406,7 @@ export function VideoEditorWidget() {
           // The composer is the export's: the frame's shape, the layout and each clip's window, from the proxy or the file.
           const composeFrame = pictureView ? "source" : previewFrame;
           // The zoom on the timeline here — none while its area is being picked, so the whole picture shows under the box.
-          const punch = pickingZoom ? null : zoomAt(project.zooms, playhead);
+          const punch = pickingZoom ? null : zoomAt(zooms, playhead);
           // The layout is the active view's — a short carries its own framing, so the preview shows it as the export will.
           const frameKey = `${w}x${h}:${composeFrame ?? "source"}:${JSON.stringify(drawnView.layout ?? null)}`;
           if (!graderRef.current || graderRef.current.key !== frameKey) graderRef.current = { key: frameKey, composer: new FrameComposer(w, h, composeFrame, drawnView.layout) };
@@ -2490,7 +2491,7 @@ export function VideoEditorWidget() {
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [under, playhead, project, drawnView, labelArt, shortMode, pictureView, pickingZoom, previewFrame, placed, logo, duration, windows, playing, rate, previewUrlFor, customLut, fileLuts, timelineMusic, musicEnd]);
+  }, [under, playhead, project, drawnView, labelArt, shortMode, pictureView, pickingZoom, previewFrame, placed, logo, duration, windows, playing, rate, previewUrlFor, customLut, fileLuts, timelineMusic, musicEnd, zooms]);
 
   // Grade, crop and audio changes reach every clip of a joined run, so a hidden cut stays invisible.
   const update = (id: string, patch: Partial<Clip>) => setProject((p) => ({ ...p, clips: updateClip(p.clips, id, patch) }));
@@ -2630,7 +2631,9 @@ export function VideoEditorWidget() {
     setStatus("Every sound region removed — the clips and the music play at their own levels again");
   };
   /* Zooms: parts of the video pushed into a point of the picture (Zoom in project.ts); the list stays absent when empty. */
-  const withZooms = (p: Project, list: Zoom[]): Project => {
+  // Takes absolute-timeline zooms and stores them tied to their clip; drops the key when none are left.
+  const withZooms = (p: Project, absolute: Zoom[]): Project => {
+    const list = anchorZooms(absolute, placeClips(p.clips));
     if (list.length) return { ...p, zooms: list };
     const { zooms: gone, ...rest } = p;
     void gone;
@@ -2639,7 +2642,7 @@ export function VideoEditorWidget() {
   /** A zoom's new span, factor, centre or ease; trimmed, it is held at its neighbours and inside the video. */
   const updateZoom = (id: string, patch: Partial<Zoom>) =>
     setProject((p) => {
-      const all = p.zooms ?? [];
+      const all = resolveZooms(p.zooms, placeClips(p.clips)); // work in absolute, re-anchor on write
       const z = all.find((x) => x.id === id);
       if (!z) return p;
       const next = clampSpan(all, { ...z, ...patch }, durationRef.current);
@@ -2647,7 +2650,7 @@ export function VideoEditorWidget() {
     });
   const moveZoomTo = (id: string, from: number) =>
     setProject((p) => {
-      const all = p.zooms ?? [];
+      const all = resolveZooms(p.zooms, placeClips(p.clips));
       const z = all.find((x) => x.id === id);
       if (!z) return p;
       const next = moveSpan(all, z, from, durationRef.current);
@@ -2662,19 +2665,19 @@ export function VideoEditorWidget() {
     setSelectedRegion(null);
     setPickArea(true);
     setTab("transform");
-    const z = (projectRef.current?.zooms ?? []).find((x) => x.id === id);
+    const z = resolveZooms(projectRef.current?.zooms, placeClips(projectRef.current?.clips ?? [])).find((x) => x.id === id);
     if (jump && z) stepTo((z.from + z.to) / 2);
   };
   /** A new zoom of 1.5× on the centre, kept off its neighbours; selected with its area ready to pick. Null when there is no room. */
   const addZoom = (from: number, to: number): Zoom | null => {
     const end = durationRef.current;
-    const all = projectRef.current?.zooms ?? [];
+    const all = resolveZooms(projectRef.current?.zooms, placeClips(projectRef.current?.clips ?? []));
     const made = fitSpan(all, newZoom(Math.max(0, from), Math.min(end, to)), end);
     if (!made) {
       setStatus("No room for a zoom there");
       return null;
     }
-    setProject((p) => withZooms(p, tidySpans([...(p.zooms ?? []), made], end)));
+    setProject((p) => withZooms(p, tidySpans([...resolveZooms(p.zooms, placeClips(p.clips)), made], end)));
     selectZoom(made.id);
     setStatus(`Zoom ${zoomLabel(made)} from ${fmtTime(made.from)} to ${fmtTime(made.to)} — drag the box on the picture to the part to show, wheel to push further in; the Crop tab has the sliders`);
     return made;
@@ -2692,12 +2695,20 @@ export function VideoEditorWidget() {
     const z = addZoom(c.start, c.end);
     if (z) stepTo((z.from + z.to) / 2);
   };
+  // Remove works on the stored (clip-tied) list directly — no re-anchoring needed.
+  const dropZoom = (p: Project, keep: (z: Zoom) => boolean): Project => {
+    const list = (p.zooms ?? []).filter(keep);
+    if (list.length) return { ...p, zooms: list };
+    const { zooms: gone, ...rest } = p;
+    void gone;
+    return rest;
+  };
   const removeZoom = (id: string) => {
-    setProject((p) => withZooms(p, (p.zooms ?? []).filter((z) => z.id !== id)));
+    setProject((p) => dropZoom(p, (z) => z.id !== id));
     setSelectedZoom((s) => (s === id ? null : s));
   };
   const removeAllZooms = () => {
-    setProject((p) => (p.zooms?.length ? withZooms(p, []) : p));
+    setProject((p) => (p.zooms?.length ? dropZoom(p, () => false) : p));
     setSelectedZoom(null);
     setStatus("Every zoom removed — the picture plays whole again");
   };
@@ -3402,7 +3413,7 @@ export function VideoEditorWidget() {
     if (!main.length) return setError("Add recordings first — the intro is cut from them.");
     if (job) return;
     const seconds = sceneSecondsFor(base);
-    const need = sceneFootage(introStyle(base.intro.style), seconds);
+    const need = sceneFootage(introStyleFor(base), seconds);
     const perWindow = introScan ? (scanPlan?.perWindow ?? 1) : 1;
     let windows = introCandidates(main, count, perWindow, need);
     if (perWindow > 1) {
@@ -3523,7 +3534,7 @@ export function VideoEditorWidget() {
       removeAllZooms,
       selectZoom,
       getSelectedZoom: () => selectedZoom,
-      zoomAt: (t: number) => zoomAt(project.zooms, t),
+      zoomAt: (t: number) => zoomAt(zooms, t),
       setPickArea: (v: boolean) => setPickArea(v),
       getPicking: () => pickingZoom?.id ?? null,
       /** The gains the mix uses at a timeline instant, regions included: the clip under it and every track on the lanes. */
@@ -4667,7 +4678,7 @@ export function VideoEditorWidget() {
     },
   });
   const soundLane = spanLane(regionDragRef, { attr: "data-sound-region", handleAttr: "data-region-handle", list: () => projectRef.current?.regions ?? [], add: (from, to) => addRegion(from, to), update: updateRegion, move: moveRegionTo, select: selectRegion, label: regionLabel, drawn: "its levels are in the Audio tab; drag it along the Sound lane, its edges to trim it" });
-  const zoomLane = spanLane(zoomDragRef, { attr: "data-zoom-span", handleAttr: "data-zoom-handle", list: () => projectRef.current?.zooms ?? [], add: addZoom, update: updateZoom, move: moveZoomTo, select: selectZoom, label: (z) => `Zoom ${zoomLabel(z)}`, drawn: "drag the box on the picture to the part to show, wheel to push further in; the Crop tab has the sliders" });
+  const zoomLane = spanLane(zoomDragRef, { attr: "data-zoom-span", handleAttr: "data-zoom-handle", list: () => resolveZooms(projectRef.current?.zooms, placeClips(projectRef.current?.clips ?? [])), add: addZoom, update: updateZoom, move: moveZoomTo, select: selectZoom, label: (z) => `Zoom ${zoomLabel(z)}`, drawn: "drag the box on the picture to the part to show, wheel to push further in; the Crop tab has the sliders" });
   /* The Music lane in Short mode: the active short's bar is dragged to slide the song under the short, its edges to set where the music begins and ends; another short's bar selects that short. */
   const musicDragRef = useRef<{ shortId: string; trackId: string; kind: "slip" | "from" | "to"; startT: number; track0: MusicTrack; moved: boolean; label?: string } | null>(null);
   const onMusicLanePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -6154,6 +6165,17 @@ export function VideoEditorWidget() {
                   </label>
                   {introScan && scanPlan && <p className="col-span-2 text-faint">{scanPlan.hint}</p>}
                 </div>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[12px] text-muted" data-intro-motion>
+                  <label>
+                    <span className="flex items-center justify-between">Intro speed <span className="tabular text-faint">{(project.intro.speed ?? 1).toFixed(2)}×</span></span>
+                    <input type="range" min={MIN_INTRO_SPEED} max={MAX_INTRO_SPEED} step={0.05} value={project.intro.speed ?? 1} onChange={(e) => setIntro({ speed: Number(e.target.value) })} onDoubleClick={() => setIntro({ speed: 1 })} className={cn(RANGE, "mt-1")} aria-label="Intro speed" title="How fast the intro scenes play, on top of the look (double-click to reset)" data-intro-speed />
+                  </label>
+                  <label>
+                    <span className="flex items-center justify-between">Intro zoom <span className="tabular text-faint">{(project.intro.zoom ?? 1).toFixed(2)}×</span></span>
+                    <input type="range" min={MIN_INTRO_ZOOM} max={MAX_INTRO_ZOOM} step={0.05} value={project.intro.zoom ?? 1} onChange={(e) => setIntro({ zoom: Number(e.target.value) })} onDoubleClick={() => setIntro({ zoom: 1 })} className={cn(RANGE, "mt-1")} aria-label="Intro zoom" title="An extra push into the whole intro, on top of the look (double-click to reset)" data-intro-zoom />
+                  </label>
+                  <p className="col-span-2 text-faint">Play the intro faster or slower, and push it in or out — the intro only; the main video is untouched.</p>
+                </div>
                 <div>
                   <p className="mb-1 text-[12px] text-muted">Look</p>
                   <div className="grid grid-cols-2 gap-1" role="radiogroup" aria-label="Intro look">
@@ -6586,7 +6608,7 @@ export function VideoEditorWidget() {
               <div className="space-y-2 rounded-[var(--radius-sm)] border border-edge p-2" data-zooms>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="font-medium text-ink">Zooms</span>
-                  <span className="text-[12px] text-faint" data-zooms-summary>{describeZooms(project.zooms, duration)}</span>
+                  <span className="text-[12px] text-faint" data-zooms-summary>{describeZooms(zooms, duration)}</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button type="button" onClick={addZoomAtPlayhead} disabled={!duration} className={GHOST} title={`A zoom from the playhead to the next cut (when that is within 30 s, else 4 s long), ${DEFAULT_ZOOM}× on the centre — then drag the box on the picture (Z)`} data-add-zoom-playhead>

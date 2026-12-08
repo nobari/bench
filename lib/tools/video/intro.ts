@@ -90,6 +90,13 @@ export function introStyle(id: string): IntroStyle {
   return INTRO_STYLES.find((s) => s.id === id) ?? INTRO_STYLES.find((s) => s.id === DEFAULT_INTRO_STYLE)!;
 }
 
+/** The chosen look with the intro's own speed multiplier folded into its scene speed, so scenes play faster or slower than the look alone. */
+export function introStyleFor(project: Project): IntroStyle {
+  const s = introStyle(project.intro.style);
+  const m = project.intro.speed ?? 1;
+  return m === 1 ? s : { ...s, speed: s.speed * m };
+}
+
 /** Seconds per new scene: the project's choice, else the style's own. */
 export const sceneSecondsFor = (p: Project) => p.intro.sceneSeconds ?? introStyle(p.intro.style).sceneSeconds;
 
@@ -290,7 +297,7 @@ export function drawIntroFx(ctx: Ctx, w: number, h: number, f: IntroFrame, proje
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = "source-over";
   ctx.filter = "none";
-  const zoom = introZoomAt(f, blend);
+  const zoom = introZoomAt(f, blend) * (project.intro.zoom ?? 1);
   const glitch = fx.glitch && f.role === "scene" && f.local < fx.glitch ? 1 - f.local / fx.glitch : 0;
   const blur = f.role === "card" && card.blur ? Math.min(h * 0.006, 24) * ease(f.local / Math.max(0.01, card.fade * 1.2)) * leave : 0;
   // Pan (Ken Burns) and shake slide the zoomed picture within its own headroom.
@@ -564,7 +571,7 @@ function cardClip(project: Project, after: Clip, seconds: number, id = newId()):
  * clip of the drive gets the outro cut. Without scenes there is no intro at all.
  */
 function stampStyle(scenes: Clip[], main: Clip[], project: Project, cardId?: string): Clip[] {
-  const style = introStyle(project.intro.style);
+  const style = introStyleFor(project);
   const restyled = scenes
     .filter((c) => c.introRole === "scene")
     .map((c, i) => {
@@ -612,7 +619,7 @@ function parts(project: Project): { scenes: Clip[]; main: Clip[]; cardId?: strin
 
 /** Scenes at the chosen moments (in timeline order), the card, then the drive — replacing any intro already there. */
 export function buildIntro(project: Project, moments: Moment[], sceneSeconds = sceneSecondsFor(project)): Clip[] {
-  const style = introStyle(project.intro.style);
+  const style = introStyleFor(project);
   const { main, cardId } = parts(project);
   // The scenes keep the moments' own order: the auto-picker already hands them over in timeline order, and an imported
   // template lists them in the order the user arranged, so re-importing never reshuffles a hand-ordered intro.
@@ -638,7 +645,7 @@ export function addSceneAt(project: Project, t: number, sceneSeconds = sceneSeco
   const under = mainClips(placed).find((c) => t >= c.start && t < c.end);
   if (!under) return null;
   const { scenes, main, cardId } = parts(project);
-  const scene = sceneClip(project, strip(under), under.in + (t - under.start) * clipSpeed(under), sceneSeconds, introStyle(project.intro.style));
+  const scene = sceneClip(project, strip(under), under.in + (t - under.start) * clipSpeed(under), sceneSeconds, introStyleFor(project));
   return stampStyle([...scenes, scene], main, project, cardId);
 }
 

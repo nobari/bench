@@ -50,6 +50,7 @@ import {
   musicGainAt,
   regionMusicGain,
   zoomAt,
+  resolveZooms,
   openingStart,
   type Punch,
   placeClips,
@@ -1650,6 +1651,7 @@ async function exportWithPulse(
     });
   };
   const placedAll = placeClips(project.clips);
+  const rzoom = resolveZooms(project.zooms, placedAll);
   const windows = transitionWindows(placedAll, project.media);
   const neighbour = new NeighbourFrames((id) => openInput(id));
   let tmpA: OffscreenCanvas | null = null,
@@ -2017,8 +2019,8 @@ async function exportWithPulse(
           tmpB ??= new OffscreenCanvas(outW, outH);
           scratch ??= new OffscreenCanvas(outW, outH);
           const om = project.media[other.media];
-          tmpA.getContext("2d")!.drawImage(grader.compose(sample.toCanvasImageSource(), gradeFor(clip, timelineT), clip, sample.timestamp, srcW, srcH, zoomAt(project.zooms, timelineT)), 0, 0, outW, outH);
-          tmpB.getContext("2d")!.drawImage(grader.compose(frame.toCanvasImageSource(), gradeFor(other, timelineT), other, sourceTimeAt(other, timelineT), om?.width ?? frame.displayWidth, om?.height ?? frame.displayHeight, zoomAt(project.zooms, timelineT)), 0, 0, outW, outH);
+          tmpA.getContext("2d")!.drawImage(grader.compose(sample.toCanvasImageSource(), gradeFor(clip, timelineT), clip, sample.timestamp, srcW, srcH, zoomAt(rzoom, timelineT)), 0, 0, outW, outH);
+          tmpB.getContext("2d")!.drawImage(grader.compose(frame.toCanvasImageSource(), gradeFor(other, timelineT), other, sourceTimeAt(other, timelineT), om?.width ?? frame.displayWidth, om?.height ?? frame.displayHeight, zoomAt(rzoom, timelineT)), 0, 0, outW, outH);
           drawTransition(
             ctx2d,
             outgoingIsThis ? tmpA : tmpB,
@@ -2033,7 +2035,7 @@ async function exportWithPulse(
         }
       }
       if (!composed && span.kind === "encode") {
-        ctx2d.drawImage(grader.compose(sample.toCanvasImageSource(), gradeFor(clip, timelineT), clip, sample.timestamp, srcW, srcH, zoomAt(project.zooms, timelineT)), 0, 0, outW, outH);
+        ctx2d.drawImage(grader.compose(sample.toCanvasImageSource(), gradeFor(clip, timelineT), clip, sample.timestamp, srcW, srcH, zoomAt(rzoom, timelineT)), 0, 0, outW, outH);
       } else if (!composed) {
         ctx2d.drawImage(sample.toCanvasImageSource(), 0, 0, outW, outH);
       }
@@ -2492,6 +2494,7 @@ export async function renderFrame(opts: FrameOptions): Promise<RenderedFrame> {
   const srcW = media?.width ?? main.displayWidth,
     srcH = media?.height ?? main.displayHeight;
   const placedAll = placeClips(project.clips);
+  const rzoom = resolveZooms(project.zooms, placedAll);
   const tr = transitionAt(transitionWindows(placedAll, project.media), t);
   const intro = introFrameAt(project, placedAll, t, tr);
   const gradeFor = (c: Clip) =>
@@ -2506,8 +2509,8 @@ export async function renderFrame(opts: FrameOptions): Promise<RenderedFrame> {
         b = new OffscreenCanvas(outW, outH),
         scratch = new OffscreenCanvas(outW, outH);
       const om = project.media[other.media];
-      a.getContext("2d")!.drawImage(grader.compose(main.toCanvasImageSource(), gradeFor(under.clip), under.clip, under.sourceTime, srcW, srcH, zoomAt(project.zooms, t)), 0, 0, outW, outH);
-      b.getContext("2d")!.drawImage(grader.compose(frame.toCanvasImageSource(), gradeFor(other), other, sourceTimeAt(other, t), om?.width ?? frame.displayWidth, om?.height ?? frame.displayHeight, zoomAt(project.zooms, t)), 0, 0, outW, outH);
+      a.getContext("2d")!.drawImage(grader.compose(main.toCanvasImageSource(), gradeFor(under.clip), under.clip, under.sourceTime, srcW, srcH, zoomAt(rzoom, t)), 0, 0, outW, outH);
+      b.getContext("2d")!.drawImage(grader.compose(frame.toCanvasImageSource(), gradeFor(other), other, sourceTimeAt(other, t), om?.width ?? frame.displayWidth, om?.height ?? frame.displayHeight, zoomAt(rzoom, t)), 0, 0, outW, outH);
       drawTransition(
         ctx,
         outgoingIsThis ? a : b,
@@ -2522,7 +2525,7 @@ export async function renderFrame(opts: FrameOptions): Promise<RenderedFrame> {
       composed = true;
     }
   }
-  if (!composed) ctx.drawImage(grader.compose(main.toCanvasImageSource(), gradeFor(under.clip), under.clip, under.sourceTime, srcW, srcH, zoomAt(project.zooms, t)), 0, 0, outW, outH);
+  if (!composed) ctx.drawImage(grader.compose(main.toCanvasImageSource(), gradeFor(under.clip), under.clip, under.sourceTime, srcW, srcH, zoomAt(rzoom, t)), 0, 0, outW, outH);
   if (intro)
     drawIntroFx(
       ctx,

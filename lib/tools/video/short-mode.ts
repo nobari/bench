@@ -7,7 +7,7 @@
 import { EXPORT_PRESETS, applyPreset } from "./export-presets";
 import type { Moment } from "./intro";
 import type { PreflightItem } from "./preflight";
-import { GLIMPSE_SECONDS, MIN_LABEL_SECONDS, clipSpeed, labelsBetween, newId, newShort, placeClips, regionsBetween, timelineDuration, zoomsBetween, type Clip, type Label, type Project, type Short, type Title } from "./project";
+import { GLIMPSE_SECONDS, MIN_LABEL_SECONDS, anchorZooms, clipSpeed, labelsBetween, newId, newShort, placeClips, regionsBetween, resolveZooms, timelineDuration, zoomsBetween, type Clip, type Label, type Project, type Short, type Title } from "./project";
 import { shortMusicOf } from "./short-music";
 export { musicBetween } from "./project";
 import { PLATFORMS, lengthFor, postCopy, safeAreaFor, shortLimits, type PlatformId, type ShortEnv } from "./shorts";
@@ -122,7 +122,7 @@ export function shortProject(project: Project, short: Short): Project {
     music,
     media,
     regions: regionsBetween(project.regions, s.from, s.to),
-    zooms: zoomsBetween(project.zooms, s.from, s.to),
+    zooms: anchorZooms(zoomsBetween(resolveZooms(project.zooms, placeClips(project.clips)), s.from, s.to), placeClips(clips)),
     ...(project.labels ? { labels } : {}),
     export: { ...applyPreset(project.export, preset), frame: "9:16", range: null, smartCopy: false, review: "off", check: "quick", tags: { ...project.export.tags, title: s.name } },
     layout: s.layout ?? project.layout,
