@@ -3118,6 +3118,22 @@ export function VideoEditorWidget() {
 
   /* ------------------------------------------------------------------ intro */
   const introReg = useMemo(() => introRegion(placed), [placed]);
+  // Where on the ORIGINAL footage each intro scene was borrowed from: map the scene's source range back onto the main
+  // (non-intro) clip it was lifted from, in full-timeline seconds. A scene whose source clip is gone is dropped.
+  const introSources = useMemo(() => {
+    if (!introReg) return [] as { id: string; n: number; from: number; to: number }[];
+    const mains = placed.filter((c) => !c.introRole);
+    return introReg.scenes
+      .map((s, i) => {
+        const c = mains.find((m) => m.media === s.media && s.in >= m.in - 1e-3 && s.in < m.out - 1e-6);
+        if (!c) return null;
+        const sp = clipSpeed(c);
+        const from = c.start + (s.in - c.in) / sp;
+        const to = Math.min(c.end, c.start + (s.out - c.in) / sp);
+        return { id: s.id, n: i + 1, from, to: Math.max(to, from + 1e-3) };
+      })
+      .filter((x): x is { id: string; n: number; from: number; to: number } => !!x);
+  }, [introReg, placed]);
   /** Scenes are read from the proxy when there is one (quick), else from the recording. */
   const fileForIntro = useCallback(
     async (mediaId: string) => {
@@ -4958,7 +4974,7 @@ export function VideoEditorWidget() {
         <div className="flex min-h-0 flex-1" data-timeline-lanes>
           <div className="flex min-h-0 w-14 shrink-0 flex-col overflow-hidden pr-1.5 text-right text-[10.5px] leading-none text-faint select-none" style={{ paddingBottom: scrollbarH }} aria-hidden>
             <div className="h-5 shrink-0" />
-            {showIntroLane && <div className="mt-1 flex items-center justify-end" style={laneIntro} title="The intro: its scenes and title card at the head of the timeline">Intro</div>}
+            {showIntroLane && <div className="mt-1 flex items-center justify-end" style={laneIntro} title="Where each intro scene is borrowed from in the original footage">Intro</div>}
             <div className="mt-1 flex items-center justify-end" style={laneVideo}>Video</div>
             {showShortsLane && <div className="mt-1 flex items-center justify-end" style={laneShorts}>Shorts</div>}
             <div className="mt-1 flex items-center justify-end" style={laneTitles}>Titles</div>
@@ -4985,34 +5001,22 @@ export function VideoEditorWidget() {
                 <span key={t} className="pointer-events-none absolute bottom-0 h-1.5 w-px bg-accent/70" style={{ left: t * pxPerSec }} data-beat-tick={t} />
               ))}
             </div>
-            {/* intro lane — the intro's scenes and card, at the head of the timeline (landscape, when an intro exists) */}
+            {/* intro lane — markers over the ORIGINAL footage showing where each intro scene is borrowed from */}
             {showIntroLane && introReg && (
               <div className="relative mt-1" style={laneIntro} data-intro-lane>
-                {introReg.scenes.map((c, i) => (
+                {introSources.map((s) => (
                   <button
-                    key={c.id}
+                    key={s.id}
                     type="button"
-                    onClick={() => { setTab("intro"); stepTo((c.start + c.end) / 2); }}
-                    className="absolute top-0 flex h-full items-center justify-center overflow-hidden rounded-[3px] border border-[#8b5cf6]/60 bg-[#8b5cf6]/25 px-1 text-[10px] leading-none text-ink hover:bg-[#8b5cf6]/40"
-                    style={{ left: c.start * pxPerSec, width: Math.max(3, (c.end - c.start) * pxPerSec) }}
-                    title={`Intro scene ${i + 1} · ${fmtTime(c.end - c.start)} — click to open it in the Intro tab`}
-                    data-intro-scene={c.id}
+                    onClick={() => { setTab("intro"); stepTo((s.from + s.to) / 2); }}
+                    className="absolute top-0 flex h-full items-center justify-center overflow-hidden rounded-[3px] border border-[#8b5cf6]/70 bg-[#8b5cf6]/25 px-1 text-[10px] leading-none text-ink hover:bg-[#8b5cf6]/40"
+                    style={{ left: s.from * pxPerSec, width: Math.max(3, (s.to - s.from) * pxPerSec) }}
+                    title={`Intro scene ${s.n} is borrowed from here · ${fmtTime(s.to - s.from)} — click to jump to the original footage`}
+                    data-intro-scene={s.id}
                   >
-                    {i + 1}
+                    {s.n}
                   </button>
                 ))}
-                {introReg.card && (
-                  <button
-                    type="button"
-                    onClick={() => setTab("intro")}
-                    className="absolute top-0 flex h-full items-center justify-center overflow-hidden rounded-[3px] border border-dashed border-[#8b5cf6]/60 bg-[#8b5cf6]/10 px-1 text-[10px] leading-none text-muted hover:bg-[#8b5cf6]/25"
-                    style={{ left: introReg.card.start * pxPerSec, width: Math.max(3, (introReg.card.end - introReg.card.start) * pxPerSec) }}
-                    title="The title card that ends the intro — click to open the Intro tab"
-                    data-intro-card
-                  >
-                    Card
-                  </button>
-                )}
               </div>
             )}
             {/* video lane */}
@@ -5457,7 +5461,7 @@ export function VideoEditorWidget() {
       {/* preview + inspector — a split pane (the tools fold away to leave the picture and the timeline), hidden while an export runs */}
       {/* preview + tools over the timeline: a vertical split, the row's height yours to drag; while an export runs the row is
           kept mounted but out of sight (the run view stands in for it) and the timeline takes the room */}
-      <SplitPane id="video-editor-rows" direction="vertical" defaultRatio={0.64} minFirst={260} minSecond={timelineFloor} floor="second" collapsible="second" firstLabel="preview and tools" secondLabel="timeline" stackBelow="never" gap={12} className="min-h-[var(--rows-min)] flex-1" hidden={job?.kind === "export" ? "first" : null} first={
+      <SplitPane id="video-editor-rows" direction="vertical" defaultRatio={0.64} minFirst={260} minSecond={timelineFloor} floor="second" collapsible="second" firstLabel="preview and tools" secondLabel="timeline" stackBelow="lg" gap={12} className="min-h-[var(--rows-min)] flex-1 max-lg:!min-h-0 max-lg:!flex-none" hidden={job?.kind === "export" ? "first" : null} first={
       <SplitPane id="video-editor-main" direction="horizontal" defaultRatio={0.6} minFirst={320} minSecond={300} collapsible="both" firstLabel="preview" secondLabel="tools" className="h-full min-h-0 gap-0" first={<>
         <div className="panel flex h-full min-h-0 flex-col p-2">
           {/* The stage takes what the row leaves; the picture is the largest box of the video's shape that fits it. */}
