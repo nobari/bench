@@ -2139,8 +2139,8 @@ export function planExport(p: Project): ExportSpan[] {
     if (!isNeutralTransform(c.transform)) reasons.push("rotate / crop");
     if (!sameCodec(m)) reasons.push(`source is ${m?.codec ?? "unknown"}, export is ${p.export.codec}`);
     if (p.export.resolution !== "source") reasons.push("scaled output");
+    // A non-source frame re-encodes with the window; a source (landscape) export ignores the window keys, so they no longer force a re-encode.
     if (p.export.frame && p.export.frame !== "source") reasons.push(`${p.export.frame} frame`);
-    else if (c.reframe?.keys.length) reasons.push("reframed");
     if (m && first && m !== first && (m.width !== first.width || m.height !== first.height || m.fps !== first.fps)) reasons.push("size or frame rate differs from the first recording");
     if (m?.rotation) reasons.push("rotated recording");
     if (p.watermark.media) reasons.push("watermark");

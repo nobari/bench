@@ -105,12 +105,15 @@ export function windowCrop(base: Transform["crop"], key: ReframeKey, outAspect: 
 export const framed = (frame: Frame | undefined) => !!frame && frame !== "source";
 
 /**
- * The clip's transform at a source instant for a frame of this shape: its own when the frame is the recording's and
- * nothing is reframed or pushed into, else with the window crop (and the punch's window inside it) in place of its crop.
+ * The clip's transform at a source instant for a frame of this shape: its own when the frame is the recording's own
+ * shape and nothing is pushed into it. The reframe window keys shape ONLY a non-source frame (a short, or a vertical,
+ * square or portrait export), so a clip's window never crops the landscape ("source") export — there only a punch (a
+ * timeline zoom) narrows the picture. For a non-source frame the window crop (with the punch's window inside it) replaces the crop.
  */
 export function transformAt(clip: Pick<Clip, "transform" | "reframe">, sourceT: number, frame: Frame | undefined, outAspect: number, srcW: number, srcH: number, punch?: Punch | null): Transform {
-  if (!framed(frame) && !clip.reframe?.keys.length && !punch) return clip.transform;
-  const key = reframeAt(clip.reframe?.keys, sourceT);
+  const useWindow = framed(frame);
+  if (!useWindow && !punch) return clip.transform;
+  const key = useWindow ? reframeAt(clip.reframe?.keys, sourceT) : DEFAULT_KEY;
   const quarter = clip.transform.rotate % 2 === 1;
   return { ...clip.transform, crop: windowCrop(clip.transform.crop, key, outAspect, srcW, srcH, quarter, punch) };
 }
