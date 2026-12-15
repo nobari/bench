@@ -2422,7 +2422,8 @@ export function VideoEditorWidget() {
           const alt = altRef.current;
           const tr = windows.length ? transitionAt(windows, playhead) : null;
           // Inside the intro the clips draw through the style's look, and its effects go on before the titles.
-          const intro = introFrameAt(project, placed, playhead, tr);
+          // A short plays plain footage — never the intro's motion or look — so the preview matches its export.
+          const intro = shortMode ? null : introFrameAt(project, placed, playhead, tr);
           const gradeFor = (clip: Clip) => (clip.introRole && intro ? styledGrade(clip.grade, intro.style) : clip.grade);
           let composed = false;
           if (tr && alt) {

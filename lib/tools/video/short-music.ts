@@ -7,9 +7,9 @@
  */
 import { musicLength, newId, type MediaRef, type MusicTrack, type Short } from "./project";
 
-/** What a short's song starts with: straight in with a touch of fade so it never clicks, out over the last moment. */
-export const SHORT_FADE_IN = 0.1;
-export const SHORT_FADE_OUT = 0.8;
+/** What a short's song starts with: straight in and straight out, no fade by default (add one with the Audio sliders). */
+export const SHORT_FADE_IN = 0;
+export const SHORT_FADE_OUT = 0;
 /** The least of a song a track keeps when slipped or trimmed, seconds. */
 const MIN_USE = 0.5;
 /** A carried-on song starts over when less than this much of it is left (or half of a very short song). */

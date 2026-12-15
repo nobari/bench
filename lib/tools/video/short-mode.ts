@@ -117,8 +117,15 @@ export function shortProject(project: Project, short: Short): Project {
     ...project,
     id: s.id,
     name: s.name,
-    // A clip the short reframed uses the short's own window keys; the rest keep their clip window.
-    clips: s.reframe ? clips.map((c) => (s.reframe![c.id]?.length ? { ...c, reframe: { keys: s.reframe![c.id] } } : c)) : clips,
+    clips: clips.map((c) => {
+      // A short plays plain footage — never the intro's role, so no intro motion or look leaks into it; it opens full on its first frame.
+      const { introRole, introSeconds, ...plain } = c;
+      void introRole;
+      void introSeconds;
+      // A clip the short reframed uses the short's own window keys; the rest keep their clip window.
+      const keys = s.reframe?.[c.id];
+      return keys?.length ? { ...plain, reframe: { keys } } : plain;
+    }),
     titles: fillTitles(titlesBetween(titlesOf(project.titles, s.id), s.from, s.to), placeholdersFor(project, s)),
     music,
     media,
