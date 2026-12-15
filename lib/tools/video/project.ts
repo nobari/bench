@@ -605,6 +605,11 @@ export interface Short {
    * project default. Unset: the project's own layout. Set when the short's Framing in the Shorts tab is touched.
    */
   layout?: Layout | null;
+  /**
+   * The short's own window (reframe) keys, per clip id (source seconds), so a short frames itself — crop, zoom and pan
+   * scoped to the short, not the clip or the landscape. A clip with no entry falls back to its own window.
+   */
+  reframe?: Record<string, ReframeKey[]>;
 }
 export type EditorMode = "landscape" | "short";
 export const newShort = (from: number, to: number, index: number, name?: string): Short => ({ id: newId(), name: name ?? `Short ${index}`, from, to, loop: "off", targets: ["shorts", "reels"] });
@@ -624,6 +629,16 @@ export function normalizeShort(s: Partial<Short> | null | undefined): Short | nu
     ...(s.exported && typeof s.exported === "object" && typeof s.exported.name === "string" ? { exported: { name: s.exported.name, bytes: Number(s.exported.bytes) || 0, at: Number(s.exported.at) || 0 } } : {}),
     ...(Array.isArray(s.music) ? { music: s.music.map((m) => normalizeMusicTrack(m)).filter((m): m is MusicTrack => !!m) } : {}),
     ...((): { layout?: Layout } => { const lay = normalizeLayout(s.layout); return lay ? { layout: lay } : {}; })(),
+    ...((): { reframe?: Record<string, ReframeKey[]> } => {
+      const r = s.reframe;
+      if (!r || typeof r !== "object" || Array.isArray(r)) return {};
+      const out: Record<string, ReframeKey[]> = {};
+      for (const [id, ks] of Object.entries(r)) {
+        const keys = normalizeKeys(ks);
+        if (keys.length) out[id] = keys;
+      }
+      return Object.keys(out).length ? { reframe: out } : {};
+    })(),
   };
 }
 
@@ -2285,14 +2300,17 @@ export function serialize(p: Project): string {
 }
 
 /** A saved reframe with every key a number, in order; nothing when there is none worth keeping. */
-function normalizeReframe(r: unknown): { reframe: Reframe } | Record<string, never> {
-  const keys = (r as { keys?: unknown } | null)?.keys;
-  if (!Array.isArray(keys)) return {};
+/** A saved list of window keys made whole: non-objects dropped, every field clamped, sorted by time. */
+export function normalizeKeys(raw: unknown): ReframeKey[] {
+  if (!Array.isArray(raw)) return [];
   const num = (v: unknown, lo: number, hi: number, dflt: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt);
-  const clean = keys
+  return raw
     .filter((k): k is Record<string, unknown> => !!k && typeof k === "object")
     .map((k) => ({ t: num(k.t, 0, Infinity, 0), cx: num(k.cx, 0, 1, 0.5), cy: num(k.cy, 0, 1, 0.5), zoom: num(k.zoom, 1, MAX_REFRAME_ZOOM, 1), ...(k.hold === true ? { hold: true } : {}) }))
     .sort((a, b) => a.t - b.t);
+}
+function normalizeReframe(r: unknown): { reframe: Reframe } | Record<string, never> {
+  const clean = normalizeKeys((r as { keys?: unknown } | null)?.keys);
   return clean.length ? { reframe: { keys: clean } } : {};
 }
 

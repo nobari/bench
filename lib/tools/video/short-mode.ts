@@ -117,7 +117,8 @@ export function shortProject(project: Project, short: Short): Project {
     ...project,
     id: s.id,
     name: s.name,
-    clips,
+    // A clip the short reframed uses the short's own window keys; the rest keep their clip window.
+    clips: s.reframe ? clips.map((c) => (s.reframe![c.id]?.length ? { ...c, reframe: { keys: s.reframe![c.id] } } : c)) : clips,
     titles: fillTitles(titlesBetween(titlesOf(project.titles, s.id), s.from, s.to), placeholdersFor(project, s)),
     music,
     media,

@@ -838,7 +838,10 @@ export function VideoEditorWidget() {
     if (!x) return;
     setCurrentShort(id);
     setProject((p) => (p.mode === "short" ? p : { ...p, mode: "short" }));
-    if (jump) stepTo(x.from);
+    if (jump) {
+      stepTo(x.from);
+      fitTimelineToShort(x.from, x.to);
+    }
   };
   /** A short goes with its titles; the footage stays. */
   const removeShort = (id: string) => {
@@ -2395,6 +2398,8 @@ export function VideoEditorWidget() {
       shownRef.current = null;
     };
   }, [playing, under, duration]);
+  // For the Short-mode preview: a clip the active short reframed renders with the short's own window, not the clip's.
+  const shortWindowClip = useCallback((clip: Clip): Clip => (shortMode && activeShort?.reframe?.[clip.id] ? { ...clip, reframe: { keys: activeShort.reframe![clip.id] } } : clip), [shortMode, activeShort]);
   // Draw the graded frame + overlays each animation frame.
   useEffect(() => {
     let raf = 0;
@@ -2441,8 +2446,8 @@ export function VideoEditorWidget() {
               if (alt.readyState >= 2) {
                 if (!scratchRef.current || scratchRef.current.w !== w || scratchRef.current.h !== h) scratchRef.current = { a: new OffscreenCanvas(w, h), b: new OffscreenCanvas(w, h), s: new OffscreenCanvas(w, h), w, h };
                 const sc = scratchRef.current;
-                sc.a.getContext("2d")!.drawImage(grader.compose(v, gradeFor(under.clip), under.clip, under.sourceTime, v.videoWidth, v.videoHeight, punch), 0, 0);
-                sc.b.getContext("2d")!.drawImage(grader.compose(alt, gradeFor(other), other, want, alt.videoWidth, alt.videoHeight, punch), 0, 0);
+                sc.a.getContext("2d")!.drawImage(grader.compose(v, gradeFor(under.clip), shortWindowClip(under.clip), under.sourceTime, v.videoWidth, v.videoHeight, punch), 0, 0);
+                sc.b.getContext("2d")!.drawImage(grader.compose(alt, gradeFor(other), shortWindowClip(other), want, alt.videoWidth, alt.videoHeight, punch), 0, 0);
                 drawTransition(ctx, outgoingIsUnder ? sc.a : sc.b, outgoingIsUnder ? sc.b : sc.a, w, h, tr.window.kind, tr.progress, sc.s);
                 composed = true;
               }
@@ -2460,7 +2465,7 @@ export function VideoEditorWidget() {
               }
             }
           }
-          if (!composed) ctx.drawImage(grader.compose(v, gradeFor(under.clip), under.clip, under.sourceTime, v.videoWidth, v.videoHeight, punch), 0, 0);
+          if (!composed) ctx.drawImage(grader.compose(v, gradeFor(under.clip), shortWindowClip(under.clip), under.sourceTime, v.videoWidth, v.videoHeight, punch), 0, 0);
           if (intro) {
             if (!fxScratchRef.current || fxScratchRef.current.w !== w || fxScratchRef.current.h !== h) fxScratchRef.current = { a: new OffscreenCanvas(w, h), b: new OffscreenCanvas(w, h), w, h };
             drawIntroFx(ctx, w, h, intro, project, fxScratchRef.current, introBlendAt(project, placed, tr, playhead));
@@ -2491,10 +2496,29 @@ export function VideoEditorWidget() {
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [under, playhead, project, drawnView, labelArt, shortMode, pictureView, pickingZoom, previewFrame, placed, logo, duration, windows, playing, rate, previewUrlFor, customLut, fileLuts, timelineMusic, musicEnd, zooms]);
+  }, [under, playhead, project, drawnView, labelArt, shortMode, activeShort, shortWindowClip, pictureView, pickingZoom, previewFrame, placed, logo, duration, windows, playing, rate, previewUrlFor, customLut, fileLuts, timelineMusic, musicEnd, zooms]);
 
   // Grade, crop and audio changes reach every clip of a joined run, so a hidden cut stays invisible.
   const update = (id: string, patch: Partial<Clip>) => setProject((p) => ({ ...p, clips: updateClip(p.clips, id, patch) }));
+  // The clip the Crop-tab Window edits: the selected clip in the landscape, else the clip under the playhead in Short mode.
+  const frameClip = shortMode ? under?.clip : current;
+  // Window keys live on the clip for the landscape, but per-short in Short mode — a short frames itself (keys per clip, source seconds), without touching the clip or the landscape.
+  const frameKeysOf = useCallback(
+    (clipId: string | undefined): ReframeKey[] | undefined => {
+      if (!clipId) return undefined;
+      if (shortMode && activeShort) return activeShort.reframe?.[clipId];
+      return project.clips.find((c) => c.id === clipId)?.reframe?.keys;
+    },
+    [shortMode, activeShort, project.clips],
+  );
+  const setFrameKeys = (clipId: string, keys: ReframeKey[]) => {
+    if (shortMode && activeShort) {
+      const map = { ...(activeShort.reframe ?? {}) };
+      if (keys.length) map[clipId] = keys;
+      else delete map[clipId];
+      updateShort(activeShort.id, { reframe: Object.keys(map).length ? map : undefined });
+    } else update(clipId, { reframe: keys.length ? { keys } : undefined });
+  };
   /** Put the clips in shooting order by the chosen key, and report how many moved. */
   const orderClips = (by: ClipOrderBy) => {
     const rep = clipOrderReport(project.clips, project.media, by);
@@ -3561,7 +3585,7 @@ export function VideoEditorWidget() {
       setWindowView: (v: boolean) => setWindowView(v),
       trackWindow: (how: "track" | "road") => trackWindow(how),
       getWindowRect: () => windowRect,
-      windowKeys: () => under?.clip.reframe?.keys ?? [],
+      windowKeys: () => frameKeysOf(under?.clip.id) ?? [],
       layOutSteps,
       makeRoomAt,
       getWindows: () => windows.map((w) => ({ incomingId: w.incoming.id, fit: w.fit, start: w.start, end: w.end, want: w.want, note: w.note ?? null })),
@@ -3704,10 +3728,11 @@ export function VideoEditorWidget() {
     }
     return { from: clip.in, to: clip.out };
   };
-  /** The selected clip's keys inside the short's span, in order: the steps of the strip. */
+  /** The framed window's keys inside the short's span, in order: the steps of the strip. */
   const stepKeys = useMemo(() => {
-    const clip = current;
-    if (!clip?.reframe?.keys.length) return [] as ReframeKey[];
+    const clip = frameClip;
+    const keys = shortMode && activeShort ? activeShort.reframe?.[clip?.id ?? ""] : project.clips.find((c) => c.id === clip?.id)?.reframe?.keys;
+    if (!clip || !keys?.length) return [] as ReframeKey[];
     const pc = placed.find((c) => c.id === clip.id);
     if (!pc) return [] as ReframeKey[];
     let from = clip.in, to = clip.out;
@@ -3718,22 +3743,22 @@ export function VideoEditorWidget() {
         to = sourceTimeAt(pc, b);
       }
     }
-    return sortKeys(clip.reframe.keys).filter((k) => k.t >= from - 1e-6 && k.t <= to + 1e-6);
-  }, [current, placed, shortMode, activeShort]);
+    return sortKeys(keys).filter((k) => k.t >= from - 1e-6 && k.t <= to + 1e-6);
+  }, [frameClip, placed, shortMode, activeShort, project.clips]);
   const stepSignature = stepKeys.map((k) => k.t).join(",");
   /** A key at every step across the short's part of the clip, from the window as the curve has it there. */
   const layOutSteps = () => {
-    const clip = current;
+    const clip = frameClip;
     const span = clip ? shortSpanOf(clip) : null;
     if (!clip || !span) return;
-    const keys = layoutSteps(clip.reframe?.keys, span.from, span.to, stepSeconds);
-    update(clip.id, { reframe: { keys } });
+    const keys = layoutSteps(frameKeysOf(clip.id), span.from, span.to, stepSeconds);
+    setFrameKeys(clip.id, keys);
     setWindowView(true);
     setStatus(`${keys.length} steps of ${stepSeconds} s — click a step and drag the window there`);
   };
   // The strip's thumbnails: the plain picture at each step, rendered once per recording and instant.
   useEffect(() => {
-    const clip = current;
+    const clip = frameClip;
     if (!clip || !stepKeys.length) return;
     const pc = placed.find((c) => c.id === clip.id);
     if (!pc) return;
@@ -3757,22 +3782,21 @@ export function VideoEditorWidget() {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current?.id, current?.media, stepSignature, landscape, fileForIntro]);
+  }, [frameClip?.id, frameClip?.media, stepSignature, landscape, fileForIntro]);
   /* ------------------------------------------------------------ the window's keys */
-  /** One key written on a clip (and along its joined run): the key at that instant replaced, or added in order. */
-  const writeWindowKey = (clipId: string, key: ReframeKey) => setProject((p) => ({ ...p, clips: updateClip(p.clips, clipId, { reframe: { keys: setKey(p.clips.find((c) => c.id === clipId)?.reframe?.keys, key) } }) }));
+  /** One key written on the window being edited (the clip, or the selected short): the key at that instant replaced, or added in order. */
+  const writeWindowKey = (clipId: string, key: ReframeKey) => setFrameKeys(clipId, setKey(frameKeysOf(clipId), key));
   const windowKeyHere = () => {
     if (!under || !framedPreview) return;
-    writeWindowKey(under.clip.id, keyFor(under.clip.reframe?.keys, under.sourceTime));
+    writeWindowKey(under.clip.id, keyFor(frameKeysOf(under.clip.id), under.sourceTime));
   };
   const removeWindowKeyHere = () => {
     if (!under) return;
-    const keys = removeKeyAt(under.clip.reframe?.keys, under.sourceTime);
-    update(under.clip.id, { reframe: keys.length ? { keys } : undefined });
+    setFrameKeys(under.clip.id, removeKeyAt(frameKeysOf(under.clip.id), under.sourceTime));
   };
   const jumpWindowKey = (dir: -1 | 1) => {
     if (!under) return;
-    const k = keyAround(under.clip.reframe?.keys, under.sourceTime, dir);
+    const k = keyAround(frameKeysOf(under.clip.id), under.sourceTime, dir);
     if (k) stepTo(under.clip.start + (k.t - under.clip.in) / clipSpeed(under.clip));
   };
   const windowActions = { keyHere: windowKeyHere, removeKey: removeWindowKeyHere, jumpKey: jumpWindowKey };
@@ -3789,7 +3813,7 @@ export function VideoEditorWidget() {
       setDragZoom({ cx: pickingZoom.cx, cy: pickingZoom.cy, zoom: pickingZoom.zoom });
       return;
     }
-    const key = keyFor(under.clip.reframe?.keys, under.sourceTime);
+    const key = keyFor(frameKeysOf(under.clip.id), under.sourceTime);
     windowDragRef.current = { startX: e.clientX, startY: e.clientY, key, clipId: under.clip.id, moved: false };
     setDragKey(key);
   };
@@ -3839,19 +3863,20 @@ export function VideoEditorWidget() {
       }
       const u = underRef.current;
       if (!u) return;
-      writeWindowKey(u.clip.id, zoomedKey(keyFor(u.clip.reframe?.keys, u.sourceTime), e.deltaY < 0 ? 1.08 : 1 / 1.08));
+      writeWindowKey(u.clip.id, zoomedKey(keyFor(frameKeysOf(u.clip.id), u.sourceTime), e.deltaY < 0 ? 1.08 : 1 / 1.08));
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pictureView, under]);
   const copyKeysToNext = () => {
-    if (!current?.reframe?.keys.length) return;
-    const i = placed.findIndex((c) => c.id === current.id);
+    const keys = frameKeysOf(frameClip?.id);
+    if (!frameClip || !keys?.length) return;
+    const i = placed.findIndex((c) => c.id === frameClip.id);
     const next = placed[i + 1];
     if (!next) return;
-    update(next.id, { reframe: { keys: carryKeys(current.reframe.keys, current.in, next.in, next.out) } });
-    setStatus(`${current.reframe.keys.length} key${current.reframe.keys.length === 1 ? "" : "s"} carried to the next clip at the same offsets`);
+    setFrameKeys(next.id, carryKeys(keys, frameClip.in, next.in, next.out));
+    setStatus(`${keys.length} key${keys.length === 1 ? "" : "s"} carried to the next clip at the same offsets`);
   };
   /**
    * Keys written for the clip from the footage: Track puts the window on where the picture moves at each instant;
@@ -3859,7 +3884,7 @@ export function VideoEditorWidget() {
    * short's part of the clip in Short mode, else the whole clip; the keys are smoothed and thinned.
    */
   const trackWindow = async (how: "track" | "road") => {
-    const clip = current;
+    const clip = frameClip;
     const pc = clip ? placed.find((c) => c.id === clip.id) : null;
     if (!clip || !pc || job) return;
     const speed = clipSpeed(clip);
@@ -3904,9 +3929,9 @@ export function VideoEditorWidget() {
         }
         samples = out;
       }
-      const zoom = keyFor(clip.reframe?.keys, from).zoom;
+      const zoom = keyFor(frameKeysOf(clip.id), from).zoom;
       const keys = thinKeys(smoothKeys(keysFromSamples(samples, zoom), 2), 0.01);
-      update(clip.id, { reframe: { keys } });
+      setFrameKeys(clip.id, keys);
       setStatus(how === "road" ? `Road: ${sure} of ${times.length} frames showed the lane edges meeting; ${times.length - sure ? `the rest follow the motion; ` : ""}${keys.length} key${keys.length === 1 ? "" : "s"} written — Smooth or drag any of them` : `Track: the window follows where the picture moves, ${keys.length} key${keys.length === 1 ? "" : "s"} over ${(to - from).toFixed(1)} s`);
     } catch (e) {
       if ((e as DOMException).name !== "AbortError") setError(e instanceof Error ? e.message : String(e));
@@ -4772,6 +4797,19 @@ export function VideoEditorWidget() {
     }
     scrollAfterZoomRef.current = Math.max(0, left);
   }, []);
+  // Fit a span (a selected short) to the timeline's full width and scroll to its start.
+  const fitTimelineToShort = useCallback((from: number, to: number) => {
+    const el = timelineRef.current;
+    if (!el) return;
+    const span = Math.max(0.1, to - from);
+    const fit = Math.max(1, Math.min(ZOOM_MAX, (durationRef.current / span) * 0.94));
+    const px = (el.clientWidth / Math.max(10, durationRef.current)) * fit;
+    const left = Math.max(0, from * px - 24);
+    if (Math.abs(fit - zoomRef.current) > 1e-3) {
+      setZoom(fit);
+      scrollAfterZoomRef.current = left;
+    } else el.scrollLeft = left;
+  }, []);
   // The scroll position for a new zoom is applied once the wider lane is in the DOM, before it paints.
   useLayoutEffect(() => {
     const el = timelineRef.current, left = scrollAfterZoomRef.current;
@@ -4937,12 +4975,12 @@ export function VideoEditorWidget() {
     // Picking a zoom's area: the box of its full push, wherever the playhead is inside it.
     if (pickingZoom) {
       const z = dragZoom ?? pickingZoom;
-      return windowInPicture(under.clip.transform.crop, reframeAt(under.clip.reframe?.keys, under.sourceTime), frameAspect(previewFrame, underMedia.width, underMedia.height), underMedia.width, underMedia.height, quarter, { zoom: z.zoom, cx: z.cx, cy: z.cy });
+      return windowInPicture(under.clip.transform.crop, reframeAt(frameKeysOf(under.clip.id), under.sourceTime), frameAspect(previewFrame, underMedia.width, underMedia.height), underMedia.width, underMedia.height, quarter, { zoom: z.zoom, cx: z.cx, cy: z.cy });
     }
     if (!framedPreview) return null;
-    const key = dragKey ?? reframeAt(under.clip.reframe?.keys, under.sourceTime);
+    const key = dragKey ?? reframeAt(frameKeysOf(under.clip.id), under.sourceTime);
     return windowInPicture(under.clip.transform.crop, key, frameAspect(previewFrame, underMedia.width, underMedia.height), underMedia.width, underMedia.height, quarter);
-  }, [under, framedPreview, underMedia, dragKey, previewFrame, pickingZoom, dragZoom]);
+  }, [under, framedPreview, underMedia, dragKey, previewFrame, pickingZoom, dragZoom, frameKeysOf]);
   const thumbH = Math.min(THUMB_HEIGHT, first?.height ?? THUMB_HEIGHT);
   const thumbSize = `${Math.round((sourceAspect * thumbH) / 2) * 2}×${thumbH}`;
 
@@ -6436,8 +6474,9 @@ export function VideoEditorWidget() {
                 )}
               </>
             )}
-            {tab === "transform" && (current ? (
+            {tab === "transform" && ((current || (shortMode && frameClip)) ? (
               <>
+                {current && (<>
                 <div className="space-y-2 rounded-[var(--radius-sm)] border border-edge p-2" data-obscure>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-ink">Obscure part of this clip</span>
@@ -6479,20 +6518,22 @@ export function VideoEditorWidget() {
                     <Slider key={k} label={{ x: "Crop left", y: "Crop top", w: "Crop width", h: "Crop height" }[k]} value={current.transform.crop[k]} min={k === "w" || k === "h" ? 0.1 : 0} max={1} step={0.005} onChange={(v) => update(current.id, { transform: { ...current.transform, crop: { ...current.transform.crop, [k]: v } } })} format={(v) => `${Math.round(v * 100)}%`} />
                   ))}
                 </div>
-                {(frameChosen !== "source" || shortMode || current.reframe) &&
+                </>)}
+                {frameClip && (frameChosen !== "source" || shortMode || frameClip.reframe) &&
                   (() => {
-                    const keys = current.reframe?.keys ?? [];
-                    const here = under?.clip.id === current.id ? under.sourceTime : current.in;
+                    const clip = frameClip!;
+                    const keys = frameKeysOf(clip.id) ?? [];
+                    const here = under?.clip.id === clip.id ? under.sourceTime : clip.in;
                     const key = keyFor(keys, here);
                     const onKey = keyIndexAt(keys, here) >= 0;
-                    const setHere = (patch: Partial<ReframeKey>) => writeWindowKey(current.id, { ...key, ...patch });
-                    const nextClip = placed[placed.findIndex((c) => c.id === current.id) + 1];
+                    const setHere = (patch: Partial<ReframeKey>) => writeWindowKey(clip.id, { ...key, ...patch });
+                    const nextClip = placed[placed.findIndex((c) => c.id === clip.id) + 1];
                     const frameName = FRAME_LABELS[frameChosen === "source" ? "9:16" : frameChosen];
                     return (
                       <div className="space-y-2 rounded-[var(--radius-sm)] border border-edge p-2" data-reframe>
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-[12.5px] text-ink" title="A frame narrower than the recording shows a window of it; a key says where the window sits at an instant, and it eases between keys">
-                            Window — where the {frameName} frame looks
+                            Window — where the {frameName} frame looks{shortMode ? " (this short)" : ""}
                           </span>
                           <span className="text-[12px] text-faint" data-keys-summary>
                             {describeKeys(keys)}
@@ -6531,16 +6572,16 @@ export function VideoEditorWidget() {
                           <button type="button" onClick={() => void trackWindow("road")} disabled={!!job} className={cn(GHOST, "h-7 text-[12px]")} title="Experimental: keys on where the lane edges meet, the motion where it is unsure" data-road>
                             Road
                           </button>
-                          <button type="button" onClick={() => update(current.id, { reframe: { keys: smoothKeys(keys) } })} disabled={keys.length < 3} className={cn(GHOST, "h-7 text-[12px]")} title="Each key averaged with its neighbours" data-keys-smooth>
+                          <button type="button" onClick={() => setFrameKeys(clip.id, smoothKeys(keys))} disabled={keys.length < 3} className={cn(GHOST, "h-7 text-[12px]")} title="Each key averaged with its neighbours" data-keys-smooth>
                             Smooth
                           </button>
-                          <button type="button" onClick={() => update(current.id, { reframe: { keys: thinKeys(keys) } })} disabled={keys.length < 3} className={cn(GHOST, "h-7 text-[12px]")} title="Keys the eased path already passes are dropped" data-keys-thin>
+                          <button type="button" onClick={() => setFrameKeys(clip.id, thinKeys(keys))} disabled={keys.length < 3} className={cn(GHOST, "h-7 text-[12px]")} title="Keys the eased path already passes are dropped" data-keys-thin>
                             Thin
                           </button>
                           <button type="button" onClick={copyKeysToNext} disabled={!keys.length || !nextClip} className={cn(GHOST, "h-7 text-[12px]")} title="The same windows at the same offsets on the next clip" data-keys-copy>
                             Copy to next clip
                           </button>
-                          <button type="button" onClick={() => update(current.id, { reframe: undefined })} disabled={!keys.length} className={cn(GHOST, "h-7 text-[12px]")} data-reframe-reset>
+                          <button type="button" onClick={() => setFrameKeys(clip.id, [])} disabled={!keys.length} className={cn(GHOST, "h-7 text-[12px]")} data-reframe-reset>
                             Centre
                           </button>
                         </div>
@@ -6560,18 +6601,18 @@ export function VideoEditorWidget() {
                         </div>
                         {stepKeys.length > 0 &&
                           (() => {
-                            const pc = placed.find((c) => c.id === current.id);
-                            const m = project.media[current.media];
+                            const pc = placed.find((c) => c.id === clip.id);
+                            const m = project.media[clip.media];
                             if (!pc || !m?.width || !m.height) return null;
                             const aspect = frameAspect(previewFrame === "source" ? "9:16" : previewFrame, m.width, m.height);
                             void stepThumbVersion;
                             return (
                               <div className="flex gap-1 overflow-x-auto pb-1" data-steps-strip>
                                 {stepKeys.map((k, i) => {
-                                  const at = pc.start + (k.t - current.in) / clipSpeed(current);
-                                  const onStep = under?.clip.id === current.id && Math.abs(under.sourceTime - k.t) <= 1 / 120;
-                                  const rect = windowInPicture(current.transform.crop, k, aspect, m.width!, m.height!, current.transform.rotate % 2 === 1);
-                                  const thumb = stepThumbs.current.get(`${current.media}:${k.t.toFixed(2)}`);
+                                  const at = pc.start + (k.t - clip.in) / clipSpeed(clip);
+                                  const onStep = under?.clip.id === clip.id && Math.abs(under.sourceTime - k.t) <= 1 / 120;
+                                  const rect = windowInPicture(clip.transform.crop, k, aspect, m.width!, m.height!, clip.transform.rotate % 2 === 1);
+                                  const thumb = stepThumbs.current.get(`${clip.media}:${k.t.toFixed(2)}`);
                                   return (
                                     <button key={k.t} type="button" onClick={() => { setWindowView(true); stepTo(at); }} className={cn("w-[96px] shrink-0 overflow-hidden rounded border bg-black text-left", onStep ? "border-accent ring-1 ring-accent" : "border-edge")} title={`Step ${i + 1} at ${fmtTime(at)} — click to go there and place the window`} data-step={i} data-on-step={onStep ? "true" : "false"}>
                                       <div className="relative aspect-video w-full">
@@ -6594,6 +6635,7 @@ export function VideoEditorWidget() {
                       </div>
                     );
                   })()}
+                {current && (
                 <div className="flex gap-1.5">
                   <button type="button" onClick={() => update(current.id, { transform: { ...NEUTRAL_TRANSFORM, crop: { ...NEUTRAL_TRANSFORM.crop } } })} className={GHOST}>
                     Reset
@@ -6602,8 +6644,9 @@ export function VideoEditorWidget() {
                     Apply to all clips
                   </button>
                 </div>
+                )}
               </>
-            ) : <p className="text-muted">Select a clip to rotate, straighten or crop it.</p>)}
+            ) : <p className="text-muted">{shortMode ? "Move the playhead over the short’s footage, then frame it with the Window below." : "Select a clip to rotate, straighten or crop it."}</p>)}
             {tab === "transform" && !shortMode && (
               <div className="space-y-2 rounded-[var(--radius-sm)] border border-edge p-2" data-zooms>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
