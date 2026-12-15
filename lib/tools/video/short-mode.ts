@@ -34,6 +34,10 @@ export function clampShort(s: Short, duration: number): Short {
 }
 
 export const shortSeconds = (s: Short) => s.to - s.from;
+/** The short's exported length: its span played at its own speed (span ÷ speed). */
+export const shortOutputSeconds = (s: Short) => (s.to - s.from) / (s.speed && s.speed > 0 ? s.speed : 1);
+/** The per-short speed choices offered in the Shorts tab. */
+export const SHORT_SPEEDS = [1, 1.5, 2, 3, 4, 8];
 
 /** The titles the landscape edit shows and exports: those not tagged for a short. */
 export const landscapeTitles = (titles: Title[]) => titles.filter((t) => !t.short);
@@ -122,9 +126,11 @@ export function shortProject(project: Project, short: Short): Project {
       const { introRole, introSeconds, ...plain } = c;
       void introRole;
       void introSeconds;
+      // The short's own speed, for this short only: the footage plays faster/slower, so the export is span ÷ speed long.
+      const sped = s.speed && s.speed > 0 && s.speed !== 1 ? { ...plain, speed: clipSpeed(plain) * s.speed } : plain;
       // A clip the short reframed uses the short's own window keys; the rest keep their clip window.
       const keys = s.reframe?.[c.id];
-      return keys?.length ? { ...plain, reframe: { keys } } : plain;
+      return keys?.length ? { ...sped, reframe: { keys } } : sped;
     }),
     titles: fillTitles(titlesBetween(titlesOf(project.titles, s.id), s.from, s.to), placeholdersFor(project, s)),
     music,

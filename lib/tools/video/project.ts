@@ -610,6 +610,8 @@ export interface Short {
    * scoped to the short, not the clip or the landscape. A clip with no entry falls back to its own window.
    */
   reframe?: Record<string, ReframeKey[]>;
+  /** How fast the footage under this short plays, for this short only (1 = as is). The exported length is the span ÷ speed. */
+  speed?: number;
 }
 export type EditorMode = "landscape" | "short";
 export const newShort = (from: number, to: number, index: number, name?: string): Short => ({ id: newId(), name: name ?? `Short ${index}`, from, to, loop: "off", targets: ["shorts", "reels"] });
@@ -639,6 +641,7 @@ export function normalizeShort(s: Partial<Short> | null | undefined): Short | nu
       }
       return Object.keys(out).length ? { reframe: out } : {};
     })(),
+    ...(typeof s.speed === "number" && s.speed > 0 && s.speed !== 1 ? { speed: Math.min(16, Math.max(0.1, s.speed)) } : {}),
   };
 }
 

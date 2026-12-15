@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { EXPORT_PRESETS } from "@/lib/tools/video/export-presets";
 import type { PreflightItem } from "@/lib/tools/video/preflight";
 import { SHORT_LOOPS, fmtTime, type Short, type ShortTarget } from "@/lib/tools/video/project";
-import { DEFAULT_SHORT_PRESET, DEFAULT_SHORT_SECONDS, SHORT_PRESETS, lengthBand, seamWord, shortFileName, shortSeconds } from "@/lib/tools/video/short-mode";
+import { DEFAULT_SHORT_PRESET, DEFAULT_SHORT_SECONDS, SHORT_PRESETS, SHORT_SPEEDS, lengthBand, seamWord, shortFileName, shortOutputSeconds, shortSeconds } from "@/lib/tools/video/short-mode";
 import { SHORT_LENGTHS, lengthFor, type PlatformId } from "@/lib/tools/video/shorts";
 import { Preflight } from "./video-export";
 import { PlatformChips } from "./shorts-parts";
@@ -77,7 +77,7 @@ export function ShortsPanel({ shorts, current, duration, fps, playhead, busy, ti
   const [seconds, setSeconds] = useState(DEFAULT_SHORT_SECONDS);
   const frame = 1 / Math.max(1, fps);
   const index = current ? shorts.indexOf(current) + 1 : 0;
-  const band = current ? lengthBand(shortSeconds(current), current.targets as PlatformId[]) : null;
+  const band = current ? lengthBand(shortOutputSeconds(current), current.targets as PlatformId[]) : null;
   const maxLen = current ? lengthFor(current.targets as PlatformId[]).max : 180;
   return (
     <div className="space-y-2 text-[12.5px]" data-shorts-panel>
@@ -101,7 +101,7 @@ export function ShortsPanel({ shorts, current, duration, fps, playhead, busy, ti
       {shorts.length > 0 && (
         <ol className="space-y-1" data-short-list>
           {shorts.map((s, i) => {
-            const b = lengthBand(shortSeconds(s), s.targets as PlatformId[]);
+            const b = lengthBand(shortOutputSeconds(s), s.targets as PlatformId[]);
             const active = current?.id === s.id;
             return (
               <li key={s.id} className={cn("flex items-center gap-1.5 rounded-[var(--radius-sm)] border px-1.5 py-1", active ? "border-accent bg-accent-soft" : "border-edge")} data-short-row={s.id} data-active={active ? "true" : "false"}>
@@ -109,7 +109,7 @@ export function ShortsPanel({ shorts, current, duration, fps, playhead, busy, ti
                   <span className="w-5 shrink-0 font-mono text-[11px] text-faint tabular">{String(i + 1).padStart(2, "0")}</span>
                   <span className="min-w-0 flex-1 truncate text-ink">{s.name}</span>
                   <span className="shrink-0 font-mono text-[11px] text-faint tabular">
-                    {fmtTime(s.from)}–{fmtTime(s.to)} · <span className={BAND_CLASS[b.state]}>{shortSeconds(s).toFixed(1)} s</span>
+                    {fmtTime(s.from)}–{fmtTime(s.to)} · <span className={BAND_CLASS[b.state]}>{shortOutputSeconds(s).toFixed(1)} s</span>{s.speed && s.speed !== 1 ? ` · ${s.speed}×` : ""}
                   </span>
                   {s.loop !== "off" && <Repeat size={11} className="shrink-0 text-faint" aria-label="loops" />}
                   {s.exported && <span className="shrink-0 rounded bg-positive/15 px-1 text-[10.5px] text-positive" title={`${s.exported.name} · ${new Date(s.exported.at).toLocaleTimeString()}`}>exported</span>}
@@ -170,16 +170,26 @@ export function ShortsPanel({ shorts, current, duration, fps, playhead, busy, ti
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <span className={cn("font-mono tabular", BAND_CLASS[band.state])} data-short-length data-band={band.state}>
-              {shortSeconds(current).toFixed(2)} s
+              {shortOutputSeconds(current).toFixed(2)} s
             </span>
+            {current.speed && current.speed !== 1 ? <span className="text-[11.5px] text-faint" data-short-span-note>({shortSeconds(current).toFixed(1)} s span ÷ {current.speed}×)</span> : null}
             <span className="text-[12px] text-muted">— {band.note}</span>
             <span className="ml-auto flex items-center gap-1" role="group" aria-label="Length">
               {SHORT_LENGTHS.filter((n) => n <= maxLen).map((n) => (
-                <button key={n} type="button" onClick={() => onLength(n)} className={cn(GHOST, "h-6 px-1.5 font-mono text-[11px]", Math.abs(shortSeconds(current) - n) < 0.01 && "border-accent text-accent")} title={`${n} s from the start`} data-length-chip={n}>
+                <button key={n} type="button" onClick={() => onLength(n * (current.speed ?? 1))} className={cn(GHOST, "h-6 px-1.5 font-mono text-[11px]", Math.abs(shortOutputSeconds(current) - n) < 0.01 && "border-accent text-accent")} title={`${n} s long${current.speed && current.speed !== 1 ? ` (a ${(n * current.speed).toFixed(0)} s span at ${current.speed}×)` : " from the start"}`} data-length-chip={n}>
                   {n}
                 </button>
               ))}
             </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5" data-short-speed-row>
+            <span className="text-muted">Speed</span>
+            {SHORT_SPEEDS.map((n) => (
+              <button key={n} type="button" onClick={() => onChange(current.id, { speed: n === 1 ? undefined : n })} aria-pressed={(current.speed ?? 1) === n} className={cn(GHOST, "h-7 px-2 text-[12px]", (current.speed ?? 1) === n && "border-accent text-accent")} title={`Play this short's footage at ${n}×, this short only — its length becomes the span ÷ ${n}`} data-short-speed={n}>
+                {n}×
+              </button>
+            ))}
+            {current.speed && current.speed !== 1 ? <span className="text-[11.5px] text-faint">the footage plays {current.speed}× faster; the song plays as it is</span> : null}
           </div>
           {music}
           {framing}

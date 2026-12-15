@@ -2295,10 +2295,10 @@ export function VideoEditorWidget() {
     const gain = Math.min(1, cameraGainAt(project.regions, under.clip, playheadRef.current));
     v.volume = gain;
     v.muted = (gain === 0 && !project.regions?.length) || previewMuted;
-    v.playbackRate = Math.min(MAX_PREVIEW_RATE, rate * clipSpeed(under.clip));
+    v.playbackRate = Math.min(MAX_PREVIEW_RATE, rate * clipSpeed(under.clip) * (activeShort?.speed ?? 1));
     if (playing) void v.play().catch(() => undefined);
     else v.pause();
-  }, [previewSrc, under, playing, rate, previewMuted, project.regions]);
+  }, [previewSrc, under, playing, rate, previewMuted, project.regions, activeShort]);
 
   // Music in the preview: Web Audio sources started at the right offsets whenever playback (re)starts or the user seeks.
   useEffect(() => {
@@ -2357,6 +2357,8 @@ export function VideoEditorWidget() {
         // clip's own span bounds the time, so the first clip never reads as negative and the player is never left without a clip.
         const t = Math.min(under.clip.end, Math.max(under.clip.start, under.clip.start + (v.currentTime - under.clip.in) / clipSpeed(under.clip)));
         const loopTo = loopSpanRef.current ? loopSpanRef.current.from : 0, loopEnd = loopSpanRef.current ? loopSpanRef.current.to : duration;
+        // In Short mode, playback stays inside the selected short while the playhead is within it — looping when the Loop toggle is on, else stopping at its end.
+        const inShort = !!activeShortRef.current && !!loopSpanRef.current && t >= loopSpanRef.current.from - 0.03 && t <= loopSpanRef.current.to + 0.03;
         // Skimming: once a clip has shown its first seconds, jump to its last ones; the next clip then shows its own start.
         const k = skimRef.current, skipTo = under.clip.end - SKIM_S;
         if (k && k.skipped !== under.clip.id && under.clip.end - under.clip.start > 2 * SKIM_S && t >= under.clip.start + SKIM_S && t < skipTo - 0.05) {
@@ -2367,7 +2369,7 @@ export function VideoEditorWidget() {
           return;
         }
         // A speed the decoder cannot keep up with: ease the rate down to what is being shown, and back up when it catches up.
-        const shown = shownRef.current, target = Math.min(MAX_PREVIEW_RATE, rateRef.current * clipSpeed(under.clip));
+        const shown = shownRef.current, target = Math.min(MAX_PREVIEW_RATE, rateRef.current * clipSpeed(under.clip) * (activeShortRef.current?.speed ?? 1));
         if (shown && target > 1 && v.src) {
           const lag = v.currentTime - shown.mediaTime;
           if (lag > 0.35 && v.playbackRate > 1) v.playbackRate = Math.max(1, v.playbackRate * 0.85);
@@ -2381,7 +2383,13 @@ export function VideoEditorWidget() {
           stopAtRef.current = null;
           setPlayhead(Math.min(duration, t));
           setPlaying(false);
-        } else if (loopRef.current && t >= loopEnd - 0.03) restart();
+        } else if (t >= loopEnd - 0.03 && (loopRef.current || inShort)) {
+          if (loopRef.current) restart();
+          else {
+            setPlayhead(Math.min(duration, loopEnd));
+            setPlaying(false);
+          }
+        }
         else if (v.currentTime >= under.clip.out - 0.05) {
           if (under.clip.end >= duration - 0.05) {
             if (loopRef.current) restart();
@@ -2436,7 +2444,7 @@ export function VideoEditorWidget() {
                 alt.dataset.src = url;
               }
               const want = Math.max(0, sourceTimeAt(other, playhead));
-              alt.playbackRate = Math.min(MAX_PREVIEW_RATE, rate * clipSpeed(other));
+              alt.playbackRate = Math.min(MAX_PREVIEW_RATE, rate * clipSpeed(other) * (activeShort?.speed ?? 1));
               if (playing) {
                 if (alt.paused) void alt.play().catch(() => undefined);
                 if (Math.abs(alt.currentTime - want) > 0.3) alt.currentTime = want;
@@ -4148,7 +4156,8 @@ export function VideoEditorWidget() {
     setJob({ kind: "frame", label: "Saving the cover", fraction: 0.5, abort });
     try {
       const derived = shortProject(project, activeShort);
-      const t = Math.max(0, Math.min(activeShort.to - activeShort.from, playhead - activeShort.from));
+      // The derived short plays at its speed, so its timeline is span ÷ speed long; map the playhead into that output time.
+      const t = Math.max(0, Math.min((activeShort.to - activeShort.from) / (activeShort.speed ?? 1), (playhead - activeShort.from) / (activeShort.speed ?? 1)));
       const frame = await renderFrame({ project: derived, getFile: (id) => store.getFile(id), logo, labelArt, t, height: 1920, type: "image/jpeg", quality: 0.92 });
       const src = derived.media[derived.clips[0]?.media ?? ""];
       const want = src?.width && src.height ? outputSize(src.width, src.height, { resolution: 1080, frame: "9:16" }) : { width: frame.width, height: frame.height };
