@@ -4,7 +4,7 @@
  * titles array, the older titles-only template and the template from before labels (format /2) still import.
  */
 import { INTRO_STYLES, introRegion, introStyle, minSceneSeconds, sceneHandle, sceneSecondsFor, type Moment } from "./intro";
-import { DEFAULT_LABEL, HANDLE_MARGIN, INTRO_OUTROS, LABEL_ART_TYPES, LABEL_ENTERS, LABEL_LOOPS, LABEL_OFFSET_RANGE, LABEL_WIDTH_RANGE, MAX_ART_BYTES, MIN_LABEL_SECONDS, TITLE_EXITS, TITLE_POSITIONS, artBytes, artKey, cardSettings, clipSpeed, isCssColor, normalizeLabel, parseTitlesImport, placeClips, timelineDuration, titlesTemplate, uniqueArtName, type IntroCard, type IntroOutro, type IntroSettings, type Label, type LabelArt, type LabelArtType, type LabelEnter, type LabelLoop, type Project, type Title, type TitleExit, type TitlePosition } from "./project";
+import { DEFAULT_LABEL, HANDLE_MARGIN, INTRO_OUTROS, LABEL_ART_TYPES, LABEL_ENTERS, LABEL_LOOPS, LABEL_OFFSET_RANGE, LABEL_WIDTH_RANGE, MAX_ART_BYTES, MAX_INTRO_SPEED, MAX_INTRO_ZOOM, MIN_INTRO_SPEED, MIN_INTRO_ZOOM, MIN_LABEL_SECONDS, TITLE_EXITS, TITLE_POSITIONS, artBytes, artKey, cardSettings, clipSpeed, isCssColor, normalizeLabel, parseTitlesImport, placeClips, timelineDuration, titlesTemplate, uniqueArtName, type IntroCard, type IntroOutro, type IntroSettings, type Label, type LabelArt, type LabelArtType, type LabelEnter, type LabelLoop, type Project, type Title, type TitleExit, type TitlePosition } from "./project";
 
 export const TEMPLATE_FORMAT = "bench-video-template/3";
 
@@ -96,7 +96,7 @@ export function videoTemplate(p: Project): Record<string, unknown> {
     project,
     instructions: [
       "This one file describes the intro, the titles and the labels (pictures) of a video. Fill it in, save it, and import it in the Intro or Titles tab of the Bench video editor (Import JSON): every part the file carries is applied at once.",
-      "intro: set enabled to false for no intro. style is the id of one of options.introStyles (each lists its name and look). scenes (1 or more, no upper limit) is how many moments are lifted from the footage when moments is empty — the editor then picks lively ones itself. sceneSeconds is seconds per scene (null = the style's own; never shorter than the style's transition plus 0.3 s). card ends the intro: enabled (false = no card), text (empty = the project name), subtitle, seconds (0 = no card), position (tl tc tr ml mc mr bl bc br), font (sans, serif, mono, rounded or a font family name), color (#rrggbb), size (title height as a fraction of the frame height, 0.04–0.2), dim (how dark the footage goes under the title, 0–0.9), blur (true softens the footage), caps (true sets the subtitle in spaced capitals) and fade (seconds the title takes to rise in). outro is how the intro hands over to the video: look (the look's own transition) or open (the title fades and the letterbox bars slide away over a dissolve into the video). keepAudio keeps the scenes' own sound instead of playing them quiet under the music. moments, optional, names the exact moments to use, in order: file is one of project.clips files and at is seconds into that recording.",
+      "intro: set enabled to false for no intro. style is the id of one of options.introStyles (each lists its name and look). scenes (1 or more, no upper limit) is how many moments are lifted from the footage when moments is empty — the editor then picks lively ones itself. sceneSeconds is seconds per scene (null = the style's own; never shorter than the style's transition plus 0.3 s). speed is the intro's own pace on top of the look's (introSpeedRange, 1 = the look alone; above 1 plays the scenes faster, below 1 slower) and zoom is an extra push into the scenes (introZoomRange, 1 = none). card ends the intro: enabled (false = no card), text (empty = the project name), subtitle, seconds (0 = no card), position (tl tc tr ml mc mr bl bc br), font (sans, serif, mono, rounded or a font family name), color (#rrggbb), size (title height as a fraction of the frame height, 0.04–0.2), dim (how dark the footage goes under the title, 0–0.9), blur (true softens the footage), caps (true sets the subtitle in spaced capitals) and fade (seconds the title takes to rise in). outro is how the intro hands over to the video: look (the look's own transition) or open (the title fades and the letterbox bars slide away over a dissolve into the video). keepAudio keeps the scenes' own sound instead of playing them quiet under the music. moments, optional, names the exact moments to use, in order: file is one of project.clips files and at is seconds into that recording.",
       "Avoid jumps: a cross dissolve shows the outgoing clip past its end and the incoming clip before its start, so each side of a cut needs its half of the transition plus a margin of handleMarginSeconds inside the recording. Pick every moment's at inside that clip's momentRange (recording seconds): it already leaves the handles and the margin on both sides of the scene; outside it the scene is moved or shortened, and a scene with no room would freeze. Likewise keep a title's start and end at least transitionSeconds / 2 + handleMarginSeconds away from a cut between clips (clips lists start and end on the timeline) unless the title spans the cut entirely.",
       ...base.instructions.slice(1, -1),
       LABELS_INSTRUCTION,
@@ -107,6 +107,8 @@ export function videoTemplate(p: Project): Record<string, unknown> {
       introStyles: INTRO_STYLES.map((s) => ({ id: s.id, name: s.name, look: s.hint, sceneSeconds: s.sceneSeconds })),
       introScenesRange: [1, null],
       introSceneSecondsRange: [0.5, 10],
+      introSpeedRange: [MIN_INTRO_SPEED, MAX_INTRO_SPEED],
+      introZoomRange: [MIN_INTRO_ZOOM, MAX_INTRO_ZOOM],
       introCardSecondsRange: [0, 10],
       introCardPositions: TITLE_POSITIONS,
       introCardSizeRange: [0.04, 0.2],
@@ -120,6 +122,10 @@ export function videoTemplate(p: Project): Record<string, unknown> {
       style: p.intro.style,
       scenes: reg?.scenes.length || 6,
       sceneSeconds: p.intro.sceneSeconds,
+      // The intro's own pace and push, on top of the look's: a scene's length on the timeline follows the look's speed
+      // times this, so the moments only recover the same footage when speed is carried through the round-trip.
+      speed: p.intro.speed ?? 1,
+      zoom: p.intro.zoom ?? 1,
       card: cardSettings(p.intro.card),
       outro: p.intro.outro ?? "look",
       keepAudio: p.intro.keepAudio,
@@ -184,6 +190,16 @@ function parseIntro(raw: unknown, p: Project, warnings: string[]): IntroImport {
     else warnings.push(`intro: outro "${String(r.outro)}" not understood (look or open), kept ${outro}`);
   }
   const keepAudio = typeof r.keepAudio === "boolean" ? r.keepAudio : p.intro.keepAudio;
+  // The intro's own speed and zoom shape where each scene's footage sits, so they have to survive the round-trip.
+  const clampSetting = (key: "speed" | "zoom", lo: number, hi: number, had: number | undefined) => {
+    if (r[key] === undefined) return had;
+    const v = num(r[key]);
+    if (v === undefined) { warnings.push(`intro: ${key} "${String(r[key])}" is not a number, kept ${had ?? 1}`); return had; }
+    if (v < lo || v > hi) warnings.push(`intro: ${key} ${v} is outside ${lo}–${hi}, clamped`);
+    return Math.max(lo, Math.min(hi, v));
+  };
+  const speed = clampSetting("speed", MIN_INTRO_SPEED, MAX_INTRO_SPEED, p.intro.speed);
+  const zoom = clampSetting("zoom", MIN_INTRO_ZOOM, MAX_INTRO_ZOOM, p.intro.zoom);
   let scenes = Math.round(num(r.scenes) ?? 6);
   if (scenes < 1) {
     warnings.push(`intro: scenes ${scenes} is below 1, raised to 1`);
@@ -212,7 +228,7 @@ function parseIntro(raw: unknown, p: Project, warnings: string[]): IntroImport {
       moments.push({ clipId: clip.id, sourceTime, timelineT: clip.start + (sourceTime - clip.in) / clipSpeed(clip) });
     });
   }
-  return { enabled: true, settings: { style: style?.id ?? p.intro.style, sceneSeconds, card, keepAudio, outro }, scenes, moments };
+  return { enabled: true, settings: { style: style?.id ?? p.intro.style, sceneSeconds, card, keepAudio, outro, speed, zoom }, scenes, moments };
 }
 
 const SNIFF: [LabelArtType, (b: string) => boolean][] = [
