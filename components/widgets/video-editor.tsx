@@ -306,6 +306,14 @@ const FRAME_KINDS: Record<FrameKind, { label: string; note: string; height?: num
   jpeg: { label: "Full size · JPEG", note: "source resolution, 95 % quality (Shift+S)", type: "image/jpeg", quality: 0.95, ext: "jpg" },
   png: { label: "Full size · PNG, lossless", note: "source resolution, large file (Alt+S)", type: "image/png", ext: "png" },
 };
+/** A filename-safe base from a recording's name (its extension and odd characters dropped). */
+const clipBaseName = (name: string) => name.replace(/\.[^.]+$/, "").replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "") || "clip";
+/** A short, filename-safe timestamp like 0m05s or 1h02m09s. */
+const frameStamp = (sec: number) => {
+  const s = Math.max(0, Math.round(sec));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
+  return `${h ? `${h}h` : ""}${m}m${String(ss).padStart(2, "0")}s`;
+};
 
 function Slider({ label, value, min, max, step, onChange, format, reset }: { label: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void; format?: (v: number) => string; reset?: number }) {
   return (
@@ -483,6 +491,10 @@ export function VideoEditorWidget() {
     }
   };
   const [loop, setLoop] = useState(false);
+  // "Frames for an LLM": grab stills across the video — a few per clip, or one every so many minutes.
+  const [llmMode, setLlmMode] = useState<"clip" | "interval">("clip");
+  const [llmPerClip, setLlmPerClip] = useState(3);
+  const [llmIntervalMin, setLlmIntervalMin] = useState(5);
   // Short mode: the short being worked on, the export's extra file, the phone ghost and the loop's seam.
   const [currentShort, setCurrentShort] = useState<string | null>(null);
   const [withoutMusic, setWithoutMusic] = useState(false);
@@ -1535,7 +1547,8 @@ export function VideoEditorWidget() {
       setJob({ kind: "frame", label: "Saving frame", message: `${fmtMs(t)} · ${spec.label} — decoding the source frame, grading it and encoding…`, fraction: 0.5, abort: new AbortController() });
       try {
         const frame = await renderFrame({ project: view, getFile: (id) => store.getFile(id), logo, labelArt, t, height: spec.height, type: spec.type, quality: spec.quality });
-        const name = `${project.name.replace(/[^\w-]+/g, "-")}-${fmtMs(t).replace(/[:.]/g, "-")}${kind === "thumb" ? `-${frame.width}x${frame.height}` : ""}.${spec.ext}`;
+        // The filename carries the clip's own name and the moment: both where it sits in the video and where it falls in the source clip.
+        const name = `${clipBaseName(frame.clipName)}__t${frameStamp(t)}__src${frameStamp(frame.sourceTime)}${kind === "thumb" ? `-${frame.width}x${frame.height}` : ""}.${spec.ext}`;
         const facts = `${frame.width}×${frame.height} ${spec.type === "image/png" ? "PNG" : "JPEG"}, ${fmtBytes(frame.blob.size)}, from ${frame.clipName} at ${fmtMs(frame.sourceTime)}`;
         if (store.hasFolder) {
           const { writable } = await store.createWritable(name, FRAMES_DIR);
@@ -1559,6 +1572,74 @@ export function VideoEditorWidget() {
     },
     [project, view, job, store, logo, labelArt],
   );
+
+  /**
+   * A set of stills across the whole video for an LLM to read: graded full frames (no titles, crop or watermark), ~100 KB
+   * each, with the clip's own name and the moment in the filename, plus an index.txt — either a few per clip (begin,
+   * middle, end) or one every so many minutes.
+   */
+  const exportLlmFrames = useCallback(async () => {
+    if (!project.clips.length || job) return;
+    if (!store.hasFolder) return setError("Pick a project folder first — the frames are written into its frames folder.");
+    const placedClips = placeClips(project.clips);
+    const dur = durationRef.current;
+    const shots: number[] = [];
+    if (llmMode === "interval") {
+      const step = Math.max(1, llmIntervalMin * 60);
+      for (let t = 0; t < dur - 0.1; t += step) shots.push(t);
+      shots.push(Math.max(0, dur - 0.1));
+    } else {
+      const n = Math.max(1, Math.round(llmPerClip));
+      for (const c of placedClips) {
+        const len = c.end - c.start;
+        if (len <= 0.05) continue;
+        for (let i = 0; i < n; i++) {
+          const frac = n === 1 ? 0.5 : i / (n - 1);
+          shots.push(Math.min(c.end - 0.05, Math.max(c.start, c.start + frac * len)));
+        }
+      }
+    }
+    if (!shots.length) return setError("No frames to export.");
+    const abort = new AbortController();
+    setJob({ kind: "frame", label: `Rendering ${shots.length} frames for an LLM`, fraction: 0, abort });
+    // Graded, full frame, no titles/crop/watermark, so the scene reads clearly.
+    const plain: Project = { ...landscape, export: { ...landscape.export, frame: "source" }, titles: [], watermark: { ...landscape.watermark, media: null } };
+    const run = `llm-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}`;
+    const dir = `${FRAMES_DIR}/${run}`;
+    const lines = [`# ${project.name} — ${shots.length} frames across ${fmtMs(dur)}`, `# file | in the video | clip | time in the clip`];
+    try {
+      let made = 0;
+      for (let i = 0; i < shots.length; i++) {
+        if (abort.signal.aborted) break;
+        const t = shots[i];
+        const frame = await renderFrame({ project: plain, getFile: (id) => store.getFile(id), logo: null, t, height: 540, type: "image/jpeg", quality: 0.72 });
+        let blob = frame.blob;
+        if (blob.size > 140 * 1024) {
+          // Nudge toward ~100 KB: re-encode the same frame at a lower quality in proportion to how far over it is.
+          const bmp = await createImageBitmap(blob);
+          const c = new OffscreenCanvas(bmp.width, bmp.height);
+          c.getContext("2d")!.drawImage(bmp, 0, 0);
+          bmp.close?.();
+          blob = await c.convertToBlob({ type: "image/jpeg", quality: Math.max(0.3, Math.min(0.72, (0.72 * 105 * 1024) / frame.blob.size)) });
+        }
+        const name = `${String(i + 1).padStart(3, "0")}__t${frameStamp(t)}__${clipBaseName(frame.clipName)}__src${frameStamp(frame.sourceTime)}.jpg`;
+        const { writable } = await store.createWritable(name, dir);
+        await writable.write(blob);
+        await writable.close();
+        lines.push(`${name} | ${fmtMs(t)} | ${frame.clipName} | ${fmtMs(frame.sourceTime)}`);
+        made++;
+        setJob((jb) => (jb ? { ...jb, fraction: (i + 1) / shots.length, message: `${i + 1} of ${shots.length}` } : jb));
+      }
+      const { writable } = await store.createWritable("index.txt", dir);
+      await writable.write(new Blob([lines.join("\n") + "\n"], { type: "text/plain" }));
+      await writable.close();
+      setStatus(`${made} frame${made === 1 ? "" : "s"} + index.txt written to ${dir}/ — hand that folder to an LLM`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setJob(null);
+    }
+  }, [project, job, store, landscape, llmMode, llmPerClip, llmIntervalMin]);
 
   useEffect(() => {
     let active = true;
@@ -7886,6 +7967,27 @@ export function VideoEditorWidget() {
                         </label>
                       </div>
                       <p className="text-[12px] text-faint">A test render runs the real export — the same spans, grades, transitions, intro effects, titles and steady lights — small and short, into the browser&apos;s private storage, and plays it in the preview box so cuts can be checked frame by frame. The export itself can run with the tab hidden or the window minimised: the page holds a lock so the browser does not freeze it, keeps the display awake while visible, and the tab title carries the progress.</p>
+                    </Section>
+                    <Section id="frames" title="Frames for an LLM" summary={llmMode === "clip" ? `${llmPerClip} per clip` : `every ${llmIntervalMin} min`} open={!!openSections.frames} onToggle={() => toggleSection("frames")} hook="export-frames">
+                      <p className="text-[12px] text-faint">Graded full frames across the whole video — no titles, crop or watermark — about 100 KB each, named with the clip and the exact moment (in the video and within the clip), plus an index.txt listing them all. Hand the folder to an LLM to have it read the footage, its timings and scenes. Written into {FRAMES_DIR}/llm-….</p>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12.5px] text-muted" data-llm-mode>
+                        <label className="flex items-center gap-1.5">
+                          <input type="radio" name="llm-mode" checked={llmMode === "clip"} onChange={() => setLlmMode("clip")} className="accent-[var(--accent)]" /> Per clip
+                          {llmMode === "clip" && <input type="number" min={1} max={20} step={1} value={llmPerClip} onChange={(e) => setLlmPerClip(Math.max(1, Math.min(20, Math.round(Number(e.target.value) || 3))))} className={cn(INPUT, "h-7 w-14 font-mono")} aria-label="Frames per clip" data-llm-per-clip />}
+                          {llmMode === "clip" && <span className="text-faint">{llmPerClip === 3 ? "begin, middle, end" : llmPerClip === 1 ? "the middle" : "spread across each clip"}</span>}
+                        </label>
+                        <label className="flex items-center gap-1.5">
+                          <input type="radio" name="llm-mode" checked={llmMode === "interval"} onChange={() => setLlmMode("interval")} className="accent-[var(--accent)]" /> One every
+                          {llmMode === "interval" && <input type="number" min={0.1} step={0.5} value={llmIntervalMin} onChange={(e) => setLlmIntervalMin(Math.max(0.1, Number(e.target.value) || 5))} className={cn(INPUT, "h-7 w-14 font-mono")} aria-label="Minutes between frames" data-llm-interval />}
+                          {llmMode === "interval" && <span className="text-faint">minutes</span>}
+                        </label>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button type="button" onClick={() => void exportLlmFrames()} disabled={!project.clips.length || !!job || !store.hasFolder} className={cn(GHOST, "h-8 text-[12px]")} data-llm-frames>
+                          <Camera size={13} /> Export frames
+                        </button>
+                        <span className="text-[12px] text-faint">{!store.hasFolder ? "Pick a project folder first" : `≈ ${llmMode === "clip" ? Math.max(1, Math.round(llmPerClip)) * placed.length : Math.max(1, Math.ceil(duration / Math.max(1, llmIntervalMin * 60)) + 1)} frames`}</span>
+                      </div>
                     </Section>
                   </>
                 )}
