@@ -111,7 +111,8 @@ export type WidgetKey =
   | "video-converter"
   | "video-doctor"
   | "storage-doctor"
-  | "pdf-studio";
+  | "pdf-studio"
+  | "thumbnail-studio";
 
 /**
  * The unit of expansion. Adding a tool = appending one of these to the registry.

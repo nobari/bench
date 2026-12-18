@@ -59,7 +59,7 @@ import {
   Workflow,
   SquareCode,
   FilePenLine,
-  FileVideo, HeartPulse, HardDrive } from "lucide-react";
+  FileVideo, HeartPulse, HardDrive, GalleryThumbnails } from "lucide-react";
 import { toolId, type CategorySlug, type ToolDef, type ToolGroup } from "./types";
 import { sampleById } from "./text/markdown-samples";
 import { getCategory } from "./categories";
@@ -1446,6 +1446,40 @@ export const TOOLS: ToolDef[] = [
     ],
     related: ["media/qr-scanner", "generators/uuid", "text/url-encode"],
     aliases: ["qr generator", "make qr code"],
+  },
+
+  {
+    slug: "thumbnail-studio",
+    category: "media",
+    group: "images",
+    title: "Thumbnail Studio (YouTube Thumbnail & Cover Maker)",
+    short: "Thumbnail studio",
+    tagline: "Design video thumbnails, Shorts covers and social cards in the browser: a photo, 63 colour looks, depth and light, and text, badge, image and shape layers",
+    description:
+      "Make YouTube thumbnails, Shorts and Reels covers, Instagram posts and link cards without uploading anything: crop a photo or pull a frame from a video, grade it with 63 looks, add depth and light, set headlines in 16 display fonts or your own, and export JPG, PNG or WebP up to 4K, with an option to keep the file under 2 MB.",
+    keywords: ["youtube thumbnail maker", "thumbnail maker online", "thumbnail designer", "youtube shorts cover maker", "video thumbnail from frame", "thumbnail text generator", "thumbnail maker no upload", "thumbnail 1280x720", "thumbnail under 2mb", "instagram cover maker", "og image maker", "4k badge thumbnail", "サムネイル 作成", "YouTube サムネ 作り方"],
+    icon: GalleryThumbnails,
+    status: "beta",
+    widget: "thumbnail-studio",
+    added: "2026-12-18",
+    howItWorks:
+      "A project is a set of covers, six to start with, and each cover is a frame (YouTube 1280×720, Shorts 720×1280, square, 4:5, a 1.91:1 link card or any size from 200 to 4000 pixels a side), a picture, a colour grade, depth and light, and a stack of layers. The picture is a photo you choose, drop or paste, or a frame taken from a video file: the video plays on the page, you step to the moment by seconds or by single frames, and the still is taken at the video's own resolution. Until there is a photo the cover uses an editable gradient, and everything else already works on it. Colour is one pass over the pixels: a look (63 in ten collections: Original, Coast, Seasons, Night, Film, Vivid, Cinema, Pastel, Bold and Accent) at any strength, then exposure, contrast, saturation, warmth, shadows, highlights, tint and black fade, an eight-band mixer that shifts the hue, saturation and brightness of one colour range at a time, and separate tints for the shadows and the highlights. Depth adds a vignette, an edge blur, a bloom on the bright parts, film grain, local detail, a light and a mist centred on a focus point you click on the preview, and shading at the top or the bottom to carry the words. Layers sit on top: text with a font (16 bundled open-licence faces including Japanese, or your own TTF, OTF or WOFF), size, spacing, slant, a fill or gradient, an outline, a 3D edge, a shadow or glow and a backdrop, with sixteen ready finishes; badges such as 8K, 4K HDR or NEW with any text and colours; images with rounded corners, borders and blend modes; and rectangles, ellipses, lines, arrows, triangles and stars. On the preview a layer is dragged, resized by its corner handle and turned by the handle above it; it snaps to the centre and to the margins, and the arrow keys nudge it a pixel at a time. Layouts place the headline, the subtitle and the badge in seven arrangements, and a headline writer suggests wording from a place and a scene. Guides show thirds, margins and the areas a platform draws over the cover (the duration on a video thumbnail; the buttons and caption on a short), Before / after sets the untouched photo beside the edit, and Feed sizes shows the cover at 320, 168 and 120 pixels on a light and a dark page. A check list flags words that are close in brightness to the picture behind them, lettering that will be only a few pixels tall in a phone's list, and layers under the platform's own furniture. Export writes JPG, PNG or WebP at the design size or 1.5×, 2×, 3× and 4× (up to 8K on the long side), can lower the quality until the file fits under 2 MB (the limit YouTube applied to thumbnails for years), can save the text and shading alone on a transparent background or the graded photo alone, copies the image to the clipboard, and packs every cover into one ZIP. The work is kept in this browser between visits and saves to a single project file with its pictures and fonts inside. Nothing is sent anywhere: the photos, the fonts and the exports stay on the device.",
+    faq: [
+      { q: "What size should a YouTube thumbnail be?", a: "A 16:9 image: 1280×720 pixels is the long-standing recommendation, with a minimum width of 640 pixels, as JPG or PNG. For years the file had to stay under 2 MB; larger files are now reported to be accepted for uploads from a computer, while the 2 MB ceiling is still the safe target. The studio designs at 1280×720 and can export 1920×1080, 2560×1440 or 3840×2160 from the same design; with the 2 MB option on, the JPG or WebP quality is lowered step by step until the file fits." },
+      { q: "Are my photos uploaded?", a: "No. Pictures, videos and fonts are read by the page on your device, the covers are drawn on a canvas in the browser, and the exports are downloads the page creates itself. The autosave lives in this browser's own storage, and the project file is an ordinary JSON file you keep." },
+      { q: "Can I take the thumbnail from the video itself?", a: "Yes. Video frame opens a video file in the page; scrub or step a frame at a time to the moment you want and use it as the cover photo, or add it as a layer. It works for any video this browser can play (MP4 and MOV with H.264 or HEVC, WebM), and the still is taken at the video's own resolution up to 4096 pixels." },
+      { q: "Which fonts are included, and can I use my own?", a: "Sixteen open-licence faces are bundled: Saira ExtraBold Italic, Barlow Condensed (Black Italic and Bold), Teko, Overpass Black, Racing Sans One, Orbitron Black, Anton, Bebas Neue, Archivo Black, Montserrat Bold, Bangers, Alfa Slab One, Pacifico, DM Sans Bold and Noto Sans JP Bold for Japanese. Any TTF, OTF, WOFF or WOFF2 file can be added from the font list; it is stored inside the project file so the project opens the same elsewhere." },
+      { q: "How do I keep the text readable at small sizes?", a: "Use two to four words, a heavy face, and an outline, a backdrop or a shade behind the words. Turn on Feed sizes to see the cover at the width a phone's list shows it, and read the list under the preview: it flags words that are close in brightness to the picture behind them and lettering that will be only a few pixels tall." },
+      { q: "Can I make a Shorts or Reels cover from the same design?", a: "Yes. Duplicate the cover and choose Shorts 9:16 in Design: every layer keeps its place relative to the frame and is scaled to suit the new shape, and the guides then show where the buttons and the caption are drawn over a short." },
+      { q: "Can it open projects from the stand-alone SUIRARI thumbnail page?", a: "Yes. Open takes a .suirari.json file and converts its covers: colour, depth, layers and the badge carry over, the title and subtitle become text layers placed as closely as the two layouts allow, and photos that were built into the old page are replaced by gradients." },
+    ],
+    examples: [
+      { label: "A night-drive thumbnail", query: "i=TOKYO+AFTER+DARK&sub=JAPAN+%2F+TOKYO&look=night-drive" },
+      { label: "A Shorts cover", query: "f=shorts&i=NEON+RAIN&look=shibuya" },
+      { label: "A square post", query: "f=square&i=SLOW+ROADS&sub=COUNTRY+DRIVE&look=tea-fields" },
+    ],
+    related: ["media/editor", "media/shorts", "media/converter", "media/base64", "color/palette"],
+    aliases: ["thumbnail maker", "youtube thumbnail", "cover maker", "shorts cover", "サムネ", "thumbnail designer", "og image"],
   },
 
   {
