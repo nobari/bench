@@ -24,7 +24,7 @@ export const DEFAULT_SHORT_SECONDS = 30;
 export const MIN_SHORT_SECONDS = 1;
 /** The export presets a short may use: the vertical ones. */
 export const SHORT_PRESETS = EXPORT_PRESETS.filter((p) => p.settings.frame === "9:16").map((p) => p.id);
-export const DEFAULT_SHORT_PRESET = "shorts-1080";
+export const DEFAULT_SHORT_PRESET = "vertical-4k";
 
 /** A short's span kept inside the timeline and at least a second long. */
 export function clampShort(s: Short, duration: number): Short {

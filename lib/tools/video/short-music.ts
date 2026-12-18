@@ -5,7 +5,7 @@
  * timeline, carrying one song through a series of shorts, and the tracks placed on the timeline for the preview and
  * the beat tools. Nothing here imports short-mode.ts, which imports this.
  */
-import { musicLength, newId, type MediaRef, type MusicTrack, type Short } from "./project";
+import { musicBetween, musicLength, newId, type MediaRef, type MusicTrack, type Short } from "./project";
 
 /** What a short's song starts with: straight in and straight out, no fade by default (add one with the Audio sliders). */
 export const SHORT_FADE_IN = 0;
@@ -99,6 +99,16 @@ export function musicForNewShort(shorts: Short[], media: Record<string, MediaRef
     if (t && song) return [continueTrack(t, lenOf(s), song.duration)];
   }
   return [];
+}
+
+/**
+ * The music a short should start with when it is first made: a copy of what the landscape edit already plays under its
+ * span (timed from the short, so it becomes the short's own), and only when the landscape has nothing there, the song
+ * carried on from the short before it.
+ */
+export function musicForNewShortAt(from: number, to: number, loop: boolean, landscapeMusic: MusicTrack[], shorts: Short[], media: Record<string, MediaRef>): MusicTrack[] {
+  const here = musicBetween(landscapeMusic, from, to, loop).map((m) => ({ ...m, id: newId(), lane: 0 }));
+  return here.length ? here : musicForNewShort(shorts, media);
 }
 
 /** From the short on, in list order, every later short takes up its song where the one before it stopped. */

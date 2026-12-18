@@ -12,7 +12,7 @@ import { scoreMoments as scoreShortMoments } from "@/lib/tools/video/intro";
 import { ShortsPanel, type SeamState } from "@/components/widgets/short-mode-panel";
 import { ShortMusicBlock, WaveBars } from "@/components/widgets/short-music";
 import { LIKE_LABELS, beatsOfSong, clearLanes, cycleLike, describeFill, describeLibrary, describeRegions, fillPool, fillProject, fillSettings, regionLabel, removeSongs, seededRng, setFill as setFillOf, setSongPrefs as setSongPrefsOf, songLibrary } from "@/lib/tools/video/music-fill";
-import { SHORT_FADE_IN, SHORT_FADE_OUT, carryThrough, continueTrack, musicForNewShort, placeShortMusic, shortMusicOf, slipTrack, songTrack, songsOf, trimTrackEnd, trimTrackStart, spreadToAll } from "@/lib/tools/video/short-music";
+import { SHORT_FADE_IN, SHORT_FADE_OUT, carryThrough, continueTrack, musicForNewShortAt, placeShortMusic, shortMusicOf, slipTrack, songTrack, songsOf, trimTrackEnd, trimTrackStart, spreadToAll } from "@/lib/tools/video/short-music";
 import { peakBins, peaksOf } from "@/lib/tools/video/waveform";
 import { SafeGhost } from "@/components/widgets/shorts-parts";
 import { carryKeys, describeKeys, keyAround, keyFor, keyIndexAt, keysFromSamples, layoutSteps, movedKey, removeKeyAt, setKey, smoothKeys, sortKeys, thinKeys, windowInPicture, zoomedKey } from "@/lib/tools/video/window-keys";
@@ -838,7 +838,10 @@ export function VideoEditorWidget() {
   };
   /** A new short, in Short mode, selected: from the playhead for the default length unless both ends are given. */
   const addShortAt = (from: number, to?: number, name?: string): Short => {
-    const made = clampShort({ ...newShort(from, to ?? from + DEFAULT_SHORT_SECONDS, (projectRef.current?.shorts?.length ?? 0) + 1, name), music: musicForNewShort(projectRef.current?.shorts ?? [], projectRef.current?.media ?? {}) }, durationRef.current);
+    const end = to ?? from + DEFAULT_SHORT_SECONDS;
+    // A new short defaults to the sound the landscape already plays under its span; only if there is none does it carry the previous short's song on.
+    const music = musicForNewShortAt(from, end, false, projectRef.current?.music ?? [], projectRef.current?.shorts ?? [], projectRef.current?.media ?? {});
+    const made = clampShort({ ...newShort(from, end, (projectRef.current?.shorts?.length ?? 0) + 1, name), music }, durationRef.current);
     setProject((p) => ({ ...p, mode: "short", shorts: [...(p.shorts ?? []), made] }));
     setCurrentShort(made.id);
     setTab("shorts");
