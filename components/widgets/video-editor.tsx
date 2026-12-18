@@ -836,6 +836,18 @@ export function VideoEditorWidget() {
     const base: Layout = activeShort.layout ?? { kind: "fit", scale: 1, background: "blur" };
     updateShort(activeShort.id, { layout: { ...base, kind: "fit", ...patch } });
   };
+  /** Which slice of the wide clip the vertical short shows: move its reframe window to the left (0), centre (0.5) or right (1) edge, as one static key per clip the short spans, keeping any zoom/height already set. */
+  const setShortSide = (cx: number) => {
+    if (!activeShort) return;
+    const spanning = placeClips(project.clips).filter((c) => c.start < activeShort.to && c.end > activeShort.from);
+    if (!spanning.length) return;
+    const map = { ...(activeShort.reframe ?? {}) };
+    for (const c of spanning) {
+      const prev = (activeShort.reframe?.[c.id] ?? [])[0];
+      map[c.id] = [{ t: prev?.t ?? c.in, cx, cy: prev?.cy ?? 0.5, zoom: prev?.zoom ?? 1 }];
+    }
+    updateShort(activeShort.id, { reframe: map });
+  };
   /** A new short, in Short mode, selected: from the playhead for the default length unless both ends are given. */
   const addShortAt = (from: number, to?: number, name?: string): Short => {
     const end = to ?? from + DEFAULT_SHORT_SECONDS;
@@ -1618,6 +1630,7 @@ export function VideoEditorWidget() {
       zooms: [],
       titles: [],
       labels: [],
+      opening: undefined,
       export: { ...landscape.export, frame: "source" },
       watermark: { ...landscape.watermark, media: null },
     };
@@ -4134,7 +4147,8 @@ export function VideoEditorWidget() {
   const songFromLandscape = () => {
     const x = activeShortRef.current;
     if (!x) return;
-    setShortMusic(x.id, (_tracks, p, s) => musicBetween(p.music, s.from, s.to, s.loop !== "off").map((m) => ({ ...m, id: newId(), lane: 0 })));
+    // No fade by default — the short's sound starts and ends hard, like the creation default.
+    setShortMusic(x.id, (_tracks, p, s) => musicBetween(p.music, s.from, s.to, s.loop !== "off").map((m) => ({ ...m, id: newId(), lane: 0, fadeIn: SHORT_FADE_IN, fadeOut: SHORT_FADE_OUT })));
   };
   /** A click on the song strip: the playhead to that moment of the song as the short plays it, when it is heard inside the short. */
   const jumpInSong = (songT: number) => {
@@ -7685,8 +7699,12 @@ export function VideoEditorWidget() {
                 onCutToBeats={cutShortToBeats}
                 onPunchIns={punchShort}
                 onSlowHalf={slowShort}
-                framing={shortMode && activeShort ? (
-                  <div className="space-y-1.5 rounded-[var(--radius-sm)] border border-edge p-2 text-[12px]" data-short-framing data-framing-bars={activeShort.layout?.background ?? "none"}>
+                framing={shortMode && activeShort ? (() => {
+                  // The slice's horizontal place, read from the clip under the playhead's window, to light the right button.
+                  const sideCx = (frameClip && activeShort.reframe?.[frameClip.id]?.[0]?.cx) ?? null;
+                  const side = sideCx == null ? null : sideCx < 0.34 ? "left" : sideCx > 0.66 ? "right" : "center";
+                  return (
+                  <div className="space-y-1.5 rounded-[var(--radius-sm)] border border-edge p-2 text-[12px]" data-short-framing data-framing-bars={activeShort.layout?.background ?? "none"} data-short-side={side ?? "default"}>
                     <div className="flex items-center gap-2">
                       <span className="readout">Framing</span>
                       <span className="text-faint">{activeShort.layout ? "this short" : "project default"}</span>
@@ -7712,9 +7730,18 @@ export function VideoEditorWidget() {
                         <input type="color" value={activeShort.layout.colour ?? "#000000"} onChange={(e) => setShortLayout({ colour: e.target.value })} className="h-7 w-9 rounded border border-edge bg-transparent p-0.5" aria-label="Bar colour" data-bars-colour />
                       )}
                     </div>
-                    <p className="text-faint">Zoom out to show the whole landscape with styled top and bottom bars; zoom in to fill the vertical frame. Edge stretch and Mirror keep a road drive looking right in the bars; the bar style shows only while there are bars.</p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-muted">Side</span>
+                      {([["left", "Left", 0], ["center", "Centre", 0.5], ["right", "Right", 1]] as const).map(([k, label, cx]) => (
+                        <button key={k} type="button" onClick={() => setShortSide(cx)} className={cn(GHOST, "h-7 px-2 text-[11.5px]", side === k && "border-accent text-accent")} data-side={k} title={`Show the ${label.toLowerCase()} of the wide clip in this short`}>
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-faint">Zoom out to show the whole landscape with styled top and bottom bars; zoom in to fill the vertical frame. Edge stretch and Mirror keep a road drive looking right in the bars; the bar style shows only while there are bars. Side picks which slice of the wide clip the short shows — left, centre or right — without leaving this panel.</p>
                   </div>
-                ) : null}
+                  );
+                })() : null}
               />
             )}
             {tab === "export" && (

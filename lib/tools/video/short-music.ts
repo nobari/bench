@@ -107,7 +107,8 @@ export function musicForNewShort(shorts: Short[], media: Record<string, MediaRef
  * carried on from the short before it.
  */
 export function musicForNewShortAt(from: number, to: number, loop: boolean, landscapeMusic: MusicTrack[], shorts: Short[], media: Record<string, MediaRef>): MusicTrack[] {
-  const here = musicBetween(landscapeMusic, from, to, loop).map((m) => ({ ...m, id: newId(), lane: 0 }));
+  // A short's sound starts and ends hard by default — no fade, even where the song is cut mid-track at the span's edges.
+  const here = musicBetween(landscapeMusic, from, to, loop).map((m) => ({ ...m, id: newId(), lane: 0, fadeIn: SHORT_FADE_IN, fadeOut: SHORT_FADE_OUT }));
   return here.length ? here : musicForNewShort(shorts, media);
 }
 

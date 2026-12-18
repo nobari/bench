@@ -141,6 +141,8 @@ export function shortProject(project: Project, short: Short): Project {
     export: { ...applyPreset(project.export, preset), frame: "9:16", range: null, smartCopy: false, review: "off", check: "quick", tags: { ...project.export.tags, title: s.name } },
     layout: s.layout ?? project.layout,
     safeArea: safeAreaFor(s.targets as PlatformId[]),
+    // A short always starts on its plain first frame — no project opening reveal (barn door etc.) over its start.
+    opening: undefined,
     stops: null,
     shorts: [],
     mode: "landscape",
