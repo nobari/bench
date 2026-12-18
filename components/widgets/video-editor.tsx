@@ -1605,8 +1605,22 @@ export function VideoEditorWidget() {
     if (!shots.length) return setError("No frames to export.");
     const abort = new AbortController();
     setJob({ kind: "frame", label: `Rendering ${shots.length} frames for an LLM`, fraction: 0, abort });
-    // Graded, full frame, no titles/crop/watermark, so the scene reads clearly.
-    const plain: Project = { ...landscape, export: { ...landscape.export, frame: "source" }, titles: [], watermark: { ...landscape.watermark, media: null } };
+    // A clean reference frame of the original clip: the colour grade is kept, but every motion and overlay of the edit
+    // is dropped — no cross-dissolve or other transition (transitionIn), no intro push-in or look (introRole), no
+    // punch-in zoom, and no title, label or watermark — so each frame is the graded footage as the clip recorded it.
+    const plain: Project = {
+      ...landscape,
+      clips: landscape.clips.map((c) => {
+        const { transitionIn, introRole, introSeconds, ...rest } = c;
+        void transitionIn; void introRole; void introSeconds;
+        return rest;
+      }),
+      zooms: [],
+      titles: [],
+      labels: [],
+      export: { ...landscape.export, frame: "source" },
+      watermark: { ...landscape.watermark, media: null },
+    };
     const run = `llm-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}`;
     const dir = `${FRAMES_DIR}/${run}`;
     const lines = [`# ${project.name} — ${shots.length} frames across ${fmtMs(dur)}`, `# file | in the video | clip | time in the clip`];
